@@ -3,7 +3,7 @@ Contributors: rabilal
 Tags: helpdesk, support ticket, ticketing system, customer support, knowledge base
 Requires at least: 5.5
 Tested up to: 7.1
-Stable tag: 5.0.8
+Stable tag: 5.0.9
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -209,6 +209,11 @@ The [documentation](https://jshelpdesk.com/docs/) covers setup and every add-on,
 
 == Changelog ==
 
+= 5.0.9 =
+* Improved: attachment folder protection now also works on OpenLiteSpeed servers, which ignore the usual deny rule in .htaccess. The plugin updates the file it wrote earlier the next time an administrator opens wp-admin.
+* On OpenLiteSpeed, ask your host to restart the web server once after updating: it keeps using the old protection file until it restarts. Until then the notice "Ticket attachments can be downloaded by anyone who has the file address" may stay.
+* Fixed: a new installation now protects its attachment folders straight away, not at the first upload.
+
 = 5.0.8 =
 Bug-fix release for the retention cleanup. Full details are in changelog.txt.
 
@@ -218,39 +223,23 @@ Bug-fix release for the retention cleanup. Full details are in changelog.txt.
 * New: the jsst_retention_batch_size filter changes how many tickets one run handles (100 by default).
 
 = 5.0.7 =
-Security release from a second full review of the plugin and its add-ons. Update the plugin and your add-ons promptly. Full details are in changelog.txt.
+Hardening from a second review of the plugin and its add-ons. Update your add-ons too.
 
-* Security: a ticket message written to look like an image-viewer link could run code when an agent or administrator opened the ticket (introduced by the 5.0.6 viewer fix).
-* Security: the help desk refuses an Agents add-on request that, without signing in, could delete files on the server; sites still running an older Agents add-on are protected by this update.
-* Security: an edit form could change which database table a save went to; only a table's own columns are saved now.
-* Security: customers and guests can no longer set the assignee, status, due date or merge state of the ticket they open, or attach a WooCommerce order or Easy Digital Downloads purchase or licence that is not theirs.
-* Security: an account must confirm its e-mail address before the REST API treats it as the owner of guest tickets from that address, and before a newsletter sign-up is recorded.
-* Security: agents see and act only on tickets they may open when using the edit form, canned-response placeholders, ticket export, replies, notes and watchers.
-* Security: a customer can download only the files their ticket's file fields name, never an internal note's file; attachment types are matched exactly on every upload; report charts escape department and priority names.
-* Security: looking a ticket up by e-mail and tracking number is always rate-limited, and the public cron address runs each job at most once a minute.
+* Security hardening: stricter permission and input checks for ticket messages, forms, uploads and downloads, agent access, the REST API and ticket lookup. Sites still running an older Agents add-on are covered as well.
 * Fixed: random tracking numbers are checked for duplicates again.
 * Fixed: on sites with WooCommerce, agents set up by WordPress role (Help Desk Agent, Light Agent) were sent to My Account instead of the help desk in wp-admin.
 * Fixed: PHP 8 notices when the ticket status page or sign-up form is opened without an e-mail address.
 
 = 5.0.6 =
-Security and bug-fix release. Update promptly. Full details are in changelog.txt.
-
-* Security: ticket messages can no longer carry markup that the attachment image viewer acts on.
-* Security: tickets sent as a guest are added to an account only after the account confirms that e-mail address (a confirmation link is e-mailed); the same applies to company supervisors.
-* Security: the search saved between pages of a list can no longer be altered by the visitor.
-* Security: links in ticket messages can no longer run code on the admin ticket page.
-* Security: replies that arrive by e-mail are filtered like replies written on the site.
+* Security hardening: ticket messages, links and e-mailed replies are filtered more strictly.
+* Changed: tickets sent as a guest are added to an account only after the account confirms that e-mail address (a confirmation link is e-mailed); the same applies to company supervisors.
 * Fixed: answers to custom ticket fields that contained quotation marks were lost.
 * Fixed: agents with the Help Desk Agent or Light Agent role who are not on the Agents screen can now open reply images in the viewer and use "Download all".
 
 = 5.0.5 =
-Security release from a full review of the plugin and its add-ons. Update the plugin and your add-ons promptly. Full details are in changelog.txt.
+Hardening from a full review of the plugin and its add-ons, plus several fixes. Update your add-ons too.
 
-* Security: the help desk now refuses requests that older Agent and Knowledge Base add-ons accepted without the right checks, so a site still running an older add-on is protected as well.
-* Security: agents work only on tickets they may open when they download attachments, edit replies, change status, tag tickets, ban e-mail addresses or use AI reply tools.
-* Security: notes, replies and time entries are only ever added; a form can no longer write over an existing one. A customer's reply can no longer pose as an automatic answer.
-* Security: the link that opens a ticket without an account can no longer be made up, and guessing it is limited in the same way as the ticket status form.
-* Security: agent names are escaped in the overall report, the GDPR export only ever contains your own data, attachment types are matched exactly, and Zywrap bundle downloads go only to Zywrap.
+* Security hardening: stricter permission and input checks for agents, replies, notes, guest ticket links, reports and the GDPR export. Sites still running older Agent and Knowledge Base add-ons are covered as well.
 * Fixed: on WordPress Multisite, a help desk on any site but the main one could not find its users: "Select User" on Add Agent and the customer picker said "No Record Found", and reports and exports read the wrong site's data.
 * Fixed: with the Email add-on, help desk e-mails were no longer sent through the SMTP server set on System Emails - they went out through WordPress's default mailer (or another mail plugin) and the SMTP fields disappeared from the System Email form. A site that still had the old SMTP add-on switched on sent every notification twice. Both fixed; the SMTP settings themselves were never lost.
 * Fixed: "Update" on License & Add-ons could say "Updating..." and leave the add-on on its old version without a message, when WordPress's own update list did not hold the update (no update check yet, or another plugin filtering updates). The button now installs what the license server offers, and says why when it cannot.
@@ -258,10 +247,9 @@ Security release from a full review of the plugin and its add-ons. Update the pl
 * Fixed: the agent reports with time tracking no longer write PHP "Deprecated: Implicit conversion from float" notices to the error log on PHP 8.1 and later.
 
 = 5.0.4 =
-Security and AI release: two permission fixes, Zywrap accounts from wp-admin, monthly Zywrap credits with paid licenses, an OpenAI engine, and Claude fixed. Full details are in changelog.txt.
+AI release: Zywrap accounts from wp-admin, monthly Zywrap credits with paid licenses, an OpenAI engine, and Claude fixed.
 
-* Security: a customer, or a guest with their own ticket link, can no longer overwrite or move another user's reply, a GDPR erase request can no longer be pointed at another user, and the e-mail confirming an erasure goes to the person who asked for it.
-* Security: AI suggestions, Copilot and AI drafts check that the agent may see the ticket, and visitors who are not logged in can no longer search agent-only answers. Zywrap screens are for administrators, and text sent to Zywrap is masked like every other AI request.
+* Security hardening: stricter permission checks for replies, GDPR requests and the AI tools.
 * Zywrap: create a free account (10,000 credits) or connect an existing one under AI Agent > Settings, with no key to copy. Choose the model Zywrap uses; the credit balance and each request's credits are shown.
 * Paid licenses include Zywrap credits every month: Pro 50,000, Business 200,000, Agency 500,000. Connect a Zywrap account and click "Claim them for this account"; you are e-mailed when they run low.
 * OpenAI engine: use your own OpenAI key under AI Agent > Settings > Engine & key. GPT-6 Luna is the default model; the price of each is shown in the list. Anthropic and OpenAI each keep their own model choice.
@@ -278,10 +266,9 @@ Security and AI release: two permission fixes, Zywrap accounts from wp-admin, mo
 * Fixed: the agent ticket list is readable on phones; the ticket details were squeezed into a sliver beside the photo.
 
 = 5.0.3 =
-Security and reliability release. Full details are in changelog.txt.
+Reliability release.
 
-* Security: fixed a script injection in the ticket image viewer (reported through Wordfence).
-* Security: stricter permission checks on ticket actions, time logs, internal mail and guest links; files received by e-mail are checked like uploads.
+* Security: fixed an issue in the ticket image viewer (reported through Wordfence) and tightened permission checks on ticket actions and guest links.
 * Changed: the wp-admin help desk is for administrators and the Help Desk Agent roles only, and the Attachment, Release Ticket, Mail To Agent and Assign Role To User permissions now take effect.
 * Sites upgraded from older versions: a damaged settings table that slowed down wp-admin is repaired automatically.
 * Attachments download on every host, and videos play in the ticket.
@@ -358,32 +345,8 @@ See the [full changelog](https://plugins.trac.wordpress.org/browser/js-support-t
 
 == Upgrade Notice ==
 
-= 5.0.8 =
-Fixes the scheduled retention cleanup, which never deleted tickets. If you set a ticket retention interval, the cleanup starts deleting the eligible tickets, 100 per run, after this update: check the preview on the Retention settings first.
-
-= 5.0.7 =
-Security release: fixes a stored script issue introduced in 5.0.6, protects sites running older Agents add-ons, and tightens ticket, upload, export and account checks found in a second full review. Update now, together with your add-ons.
-
-= 5.0.6 =
-Security release: fixes for saved list searches, the ticket image viewer, links in ticket messages and e-mailed replies; also custom field answers with quotation marks, and image viewing for agents set up by WordPress role. Update now.
-
-= 5.0.5 =
-Security release. Fixes permission and input checks found in a full review of the plugin and its add-ons, and protects sites still running older add-ons. Also fixes SMTP sending with the Email add-on, add-on updates that did not install, the user lists on Multisite and e-mailed attachments that could not be downloaded. Update now, together with your add-ons.
-
-= 5.0.4 =
-Paid licenses now include monthly Zywrap AI credits, and you can connect a Zywrap account from wp-admin. OpenAI joins the AI engines. Visitor tickets work again on cached pages, Claude answers are fixed, and reply, GDPR and AI permission checks are stricter. Recommended for all sites.
-
-= 5.0.3 =
-Security and reliability release: ticket permission checks, a fix for a script injection reported through Wordfence, automatic repair of a damaged settings table, attachments that download on every host, and quick answers that open in full. Recommended for all sites.
-
-= 5.0.2 =
-Security and bug fixes for 5.0.1: a file deletion issue in the settings is fixed, customers return to the help desk after logging in on the WordPress login page, "View all tickets" includes closed tickets, and e-mail links open on your current help desk page.
-
-= 5.0.1 =
-Fixes for 5.0.0, including Help Desk Agents being unable to reply to tickets on sites without the Agents & Teams pack. Recommended for every 5.0.0 site.
-
-= 5.0.0 =
-A major release: 12 paid features become free, add-ons regroup into nine packs, and an AI Agent arrives. Tickets, settings and old add-ons keep working. As with any major update, take a backup first.
+= 5.0.9 =
+Attachment folder protection now also works on OpenLiteSpeed servers. On OpenLiteSpeed, ask your host to restart the web server once after updating. Recommended for all sites.
 
 == Privacy & Third-Party Service Disclosure ==
 

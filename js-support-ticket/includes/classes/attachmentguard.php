@@ -40,7 +40,7 @@ if (class_exists('JSSTattachmentguard')) {
 class JSSTattachmentguard {
 
     /** Bumped when the protection files below change. */
-    const GUARD_VERSION = '400';
+    const GUARD_VERSION = '509';
 
     /** How many bytes of a file are sniffed when looking for embedded code. */
     const SNIFF_BYTES = 4096;
@@ -281,8 +281,13 @@ class JSSTattachmentguard {
      */
     private static function guardFiles() {
         return array(
+            /* The rewrite block is for OpenLiteSpeed (5.0.9): it reads .htaccess
+               for rewrite rules only and ignores Require/Deny, so before this an
+               attachment opened for anybody holding its address. Apache obeys
+               either block. */
             '.htaccess'  => "# Added by JS Help Desk. Ticket attachments are served by PHP after a\n"
                           . "# permission check; direct requests are refused. (Roadmap 4.0-SEC-03)\n"
+                          . "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule .* - [F,L]\n</IfModule>\n"
                           . "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n"
                           . "<IfModule !mod_authz_core.c>\nOrder deny,allow\nDeny from all\n</IfModule>\n",
             'web.config' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n  <system.webServer>\n"
@@ -310,11 +315,44 @@ class JSSTattachmentguard {
         foreach (self::guardFiles() as $jsst_file => $jsst_contents) {
             $jsst_target = rtrim($jsst_dir, '/\\') . '/' . $jsst_file;
             if (file_exists($jsst_target)) {
+                /* One exception (5.0.9): an .htaccess this plugin wrote
+                   itself, in an older form without the rewrite block, is
+                   brought up to date. Anything else is left as it is. */
+                if ($jsst_file === '.htaccess' && self::isOlderOwnHtaccess((string) @file_get_contents($jsst_target))) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+                    @file_put_contents($jsst_target, $jsst_contents); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+                }
                 continue;
             }
             @file_put_contents($jsst_target, $jsst_contents); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
         }
         return true;
+    }
+
+    /**
+     * Is this an .htaccess written by an earlier version of this plugin?
+     *
+     * True only when every line, comments aside, is one of the deny lines
+     * earlier versions wrote (4.x wrote it without "Order deny,allow"), and
+     * there is no rewrite rule yet. A file with any line of the site's own is
+     * never touched. (5.0.9)
+     */
+    private static function isOlderOwnHtaccess($jsst_contents) {
+        $jsst_known = array(
+            '<ifmodule mod_authz_core.c>', '<ifmodule !mod_authz_core.c>', '</ifmodule>',
+            'require all denied', 'order deny,allow', 'deny from all',
+        );
+        $jsst_seen = 0;
+        foreach (preg_split('/\r\n|\r|\n/', (string) $jsst_contents) as $jsst_line) {
+            $jsst_line = strtolower(trim(preg_replace('/\s+/', ' ', $jsst_line)));
+            if ($jsst_line === '' || $jsst_line[0] === '#') {
+                continue;
+            }
+            if (!in_array($jsst_line, $jsst_known, true)) {
+                return false;
+            }
+            $jsst_seen++;
+        }
+        return $jsst_seen > 0;
     }
 
     /**
@@ -354,13 +392,23 @@ class JSSTattachmentguard {
         if (!$jsst_force && get_option('jsst_attachment_guard') === self::GUARD_VERSION) {
             return;
         }
-        foreach (self::protectedRoots() as $jsst_root) {
+        $jsst_roots = self::protectedRoots();
+        /* During activation the settings are not loaded yet, so there is no
+           data directory and no root. Marking that as done left a new site
+           without protection files until its first upload; now the next
+           administrator visit does it. (5.0.9) */
+        if (empty($jsst_roots)) {
+            return;
+        }
+        foreach ($jsst_roots as $jsst_root) {
             if (!is_dir($jsst_root)) {
                 wp_mkdir_p($jsst_root);
             }
             self::protectDirectory($jsst_root);
         }
         update_option('jsst_attachment_guard', self::GUARD_VERSION, false);
+        // The files may have changed, so the next check asks the server again.
+        delete_transient('jsst_attachment_exposed');
     }
 
     /**
@@ -406,6 +454,21 @@ class JSSTattachmentguard {
         }
         set_transient('jsst_attachment_exposed', (string) $jsst_result, DAY_IN_SECONDS);
         return $jsst_result;
+    }
+
+    /**
+     * Bring the protection files up to date after a plugin update. (5.0.9)
+     *
+     * A plugin update does not run activation, so newer protection files
+     * reach an existing site here: on the first wp-admin request by an
+     * administrator once GUARD_VERSION has changed. Every other request costs
+     * one autoloaded option read.
+     */
+    public static function adminInit() {
+        if (wp_doing_ajax() || !current_user_can('manage_options')) {
+            return;
+        }
+        self::ensureProtected();
     }
 
     /** What to tell the administrator when probe() finds the folder open. */
