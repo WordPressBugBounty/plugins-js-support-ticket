@@ -39,8 +39,8 @@ if (class_exists('JSSTattachmentguard')) {
  */
 class JSSTattachmentguard {
 
-    /** Bumped when the protection files below change. */
-    const GUARD_VERSION = '509';
+    /** Bumped when the protection files below change, or the folders they go in. */
+    const GUARD_VERSION = '510';
 
     /** How many bytes of a file are sniffed when looking for embedded code. */
     const SNIFF_BYTES = 4096;
@@ -356,13 +356,19 @@ class JSSTattachmentguard {
     }
 
     /**
-     * The directories holding ticket attachments.
+     * The directories holding attachments that only some people may open.
      *
-     * Only ticket and note attachments. Knowledge-base images, downloads and
-     * agent photos live elsewhere under the same data directory and may be
-     * referenced by direct URL on purpose — denying those would break pages
-     * rather than protect anything, and they are a different question from
-     * customer ticket data.
+     * Ticket and note attachments, and the files attached to knowledge-base
+     * articles and to downloads. Those last two are served by the Knowledge
+     * pack's own routes, which check that the article or download is
+     * published and that this visitor may see it; stored under their own
+     * names in folders numbered by id, they also opened for anybody who typed
+     * the address - a draft article's file or a download kept for signed-in
+     * users included. Nothing the help desk shows links to them directly.
+     * (5.1.0)
+     *
+     * Category logos (knowledgebasedata) and agent photos (staffdata) are
+     * shown by direct URL on purpose and stay outside.
      */
     public static function protectedRoots() {
         $jsst_uploads = wp_upload_dir();
@@ -377,6 +383,8 @@ class JSSTattachmentguard {
         return apply_filters('jsst_attachment_protected_roots', array(
             $jsst_base . '/ticket',
             $jsst_base . '/note',
+            $jsst_base . '/articles',
+            $jsst_base . '/downloads',
         ));
     }
 

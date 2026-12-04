@@ -198,9 +198,38 @@ class JSSTformfield {
         JSSTincluder::getObjectClass('wphdnotification')->addSessionNotificationDataToTable($jsst_data,'submitform','submitform');
     }
 
+    /**
+     * A failed submission, to be shown again on its form.
+     *
+     * Square brackets come back as `&#091;`/`&#093;`: the values were typed by
+     * a visitor who did not even need a valid form, and a form can be printed
+     * where WordPress runs do_shortcode afterwards (a block, a page builder),
+     * where "[shortcode]" in a field would run (reported by Patchstack against
+     * 5.0.9). A browser shows and submits them as [ and ]. JSSTblocks also
+     * encodes its own output; this covers every other place the form is shown.
+     */
     static function getFormData() {
         $jsst_data = JSSTincluder::getObjectClass('wphdnotification')->getNotificationDatabySessionId('submitform',true);
-        return $jsst_data;
+        return self::bracketsAsReferences($jsst_data);
+    }
+
+    private static function bracketsAsReferences($jsst_value) {
+        if (is_array($jsst_value)) {
+            foreach ($jsst_value AS $jsst_key => $jsst_item) {
+                $jsst_value[$jsst_key] = self::bracketsAsReferences($jsst_item);
+            }
+            return $jsst_value;
+        }
+        if (is_object($jsst_value)) {
+            foreach (get_object_vars($jsst_value) AS $jsst_key => $jsst_item) {
+                $jsst_value->$jsst_key = self::bracketsAsReferences($jsst_item);
+            }
+            return $jsst_value;
+        }
+        if (is_string($jsst_value)) {
+            return str_replace(array('[', ']'), array('&#091;', '&#093;'), $jsst_value);
+        }
+        return $jsst_value;
     }
 }
 

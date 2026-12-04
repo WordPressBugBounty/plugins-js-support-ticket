@@ -19,12 +19,23 @@ if (jssupportticket::$_config['offline'] == 2) {
         /* The short tracking ID is what a customer can keep: with their email
            it opens the ticket on Check Ticket Status, and it is in the email
            they get. The 64-character token is still here, folded away, for
-           anyone who wants it. */
+           anyone who wants it.
+
+           Only a token that belongs to a ticket is shown, and the copy from the
+           database rather than the one in the address. The help desk links here
+           with the new ticket's own token, but anybody can write the link, and
+           this page printed whatever the address held - text a stranger chose,
+           shown on the site's own page (reported by Patchstack against 5.0.9,
+           with a [shortcode] in it). */
         $jsst_tracking = '';
+        $jsst_ticketrow = null;
         if (is_string($jsst_token) && $jsst_token !== '') {
-            $jsst_tracking = (string) jssupportticket::$_db->get_var(jssupportticket::$_db->prepare(
-                "SELECT ticketid FROM `" . jssupportticket::$_db->prefix . "js_ticket_tickets` WHERE token = %s", $jsst_token));
+            $jsst_ticketrow = jssupportticket::$_db->get_row(jssupportticket::$_db->prepare(
+                "SELECT ticketid, token FROM `" . jssupportticket::$_db->prefix . "js_ticket_tickets` WHERE token = %s", $jsst_token));
         }
+        $jsst_token = ($jsst_ticketrow && (string) $jsst_ticketrow->token !== '') ? (string) $jsst_ticketrow->token : '';
+        if ($jsst_token !== '') {
+            $jsst_tracking = (string) $jsst_ticketrow->ticketid;
         ?>
         <div class="jsst-visitor-token-message">
             <?php if ($jsst_tracking !== '') { ?>
@@ -47,7 +58,8 @@ if (jssupportticket::$_config['offline'] == 2) {
             <?php } ?>
         </div>
 <?php
-echo wp_kses(JSSTformfield::hidden('ticketrandomid', $jsst_token), JSST_ALLOWED_TAGS);
+        echo wp_kses(JSSTformfield::hidden('ticketrandomid', $jsst_token), JSST_ALLOWED_TAGS);
+        } // a ticket's own token
 } else { // System is offline
     JSSTlayout::getSystemOffline();
 }

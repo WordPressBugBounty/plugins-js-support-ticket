@@ -107,11 +107,30 @@ class JSSTwphdnotification {
         if(!empty($jsst_data)){
             $jsst_data = jssupportticketphplib::JSST_safe_decoding($jsst_data);
             $jsst_data = json_decode( $jsst_data , true);
+            self::doNotCachePage();
         }
         if($jsst_deldata){
             jssupportticket::$_db->delete(jssupportticket::$_db->prefix . "js_ticket_jshdsessiondata", array( 'usersessionid' => jssupportticket::$_jshdsession->jsst_sessionid , 'sessionfor' => $jsst_sessionfor) );
         }
         return $jsst_data;
+    }
+
+    /**
+     * A page that shows what one visitor typed or was told (a form sent back
+     * after a failed check, a "ticket created" message) must not be stored by
+     * a page cache and shown to the next visitor. The constant is the one
+     * WP Rocket, W3 Total Cache, WP Super Cache and LiteSpeed Cache all read;
+     * the action is LiteSpeed Cache's own; the headers cover a proxy, and are
+     * sent only while that is still possible.
+     */
+    private static function doNotCachePage() {
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        do_action('litespeed_control_set_nocache', 'JS Help Desk: per-visitor message or form data');
+        if (!headers_sent()) {
+            nocache_headers();
+        }
     }
 
 }

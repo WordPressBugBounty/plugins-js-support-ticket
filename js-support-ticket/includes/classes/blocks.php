@@ -68,6 +68,27 @@ class JSSTblocks {
     public static function registerHooks() {
         add_action('init', array(__CLASS__, 'register'));
         add_filter('block_categories_all', array(__CLASS__, 'category'), 10, 1);
+        add_filter('do_shortcode_tag', array(__CLASS__, 'shortcodeOutput'), 10, 2);
+    }
+
+    /**
+     * The output of the plugin's own shortcodes (core and add-ons, all named
+     * jssupportticket...), with square brackets as character references.
+     *
+     * Whatever a shortcode returns is not read for shortcodes again by
+     * do_shortcode itself, but a page builder or block that renders the
+     * shortcode before WordPress's own shortcode pass hands it back to that
+     * pass: blocks and Elementor both render at the_content priority 9,
+     * before do_shortcode at 11. Ticket subjects, messages, replies and a
+     * failed form shown again are text visitors wrote, so a "[shortcode]" in
+     * them ran there (Patchstack, against 5.0.9). Encoding here covers every
+     * such place, whoever renders the shortcode.
+     */
+    public static function shortcodeOutput($jsst_output, $jsst_tag) {
+        if (!is_string($jsst_output) || strpos((string) $jsst_tag, 'jssupportticket') !== 0) {
+            return $jsst_output;
+        }
+        return self::withoutShortcodes($jsst_output);
     }
 
     /**
@@ -215,8 +236,8 @@ class JSSTblocks {
         if (!shortcode_exists($jsst_shortcode)) {
             return '';
         }
-        $jsst_output = do_shortcode('[' . $jsst_shortcode . ']');
-        $jsst_class = 'jsst-block jsst-block-' . sanitize_html_class($jsst_name);
+        $jsst_output = self::withoutShortcodes(do_shortcode('[' . $jsst_shortcode . ']'));
+        $jsst_class ='jsst-block jsst-block-' . sanitize_html_class($jsst_name);
         if (class_exists('JSSTbrand')) {
             $jsst_brand = JSSTbrand::brand();
             if (!empty($jsst_brand['safelayout'])) {
@@ -227,6 +248,57 @@ class JSSTblocks {
             ? get_block_wrapper_attributes(array('class' => $jsst_class))
             : 'class="' . esc_attr($jsst_class) . '"';
         return '<div ' . $jsst_wrapper . '>' . $jsst_output . '</div>';
+    }
+
+    /**
+     * A block's HTML with every square bracket written as a character
+     * reference, so WordPress cannot read anything in it as a shortcode.
+     *
+     * Blocks are rendered by do_blocks (the_content, priority 9), and WordPress
+     * then runs do_shortcode over the same content (priority 11). A block's
+     * HTML holds text visitors wrote: ticket subjects in a list, messages and
+     * replies in the portal, a failed ticket form shown again. A "[shortcode]"
+     * in any of it ran while the page was built, as whoever was reading it
+     * (reported by Patchstack against 5.0.9). The classic [jssupportticket]
+     * page was never affected: do_shortcode does not read a shortcode's own
+     * output again.
+     *
+     * `&#091;` and `&#093;` rather than `&#91;`/`&#93;`: do_shortcode turns
+     * the short forms back into brackets when it finishes
+     * (unescape_invalid_shortcodes), and leaves the padded ones alone. A
+     * browser reads either as [ and ] in text, attribute values and textarea
+     * content. Script and style contents are not decoded by a browser, so
+     * they are passed through unchanged; the blocks print neither today.
+     *
+     * The blocks' own markup has no shortcode meant to run: each is the output
+     * of the one shortcode called above.
+     *
+     * Also applied to the output of every one of the plugin's shortcodes
+     * (shortcodeOutput()), because blocks are not the only thing that renders
+     * a shortcode early: Elementor builds its content at the_content priority
+     * 9 too, so [jssupportticket] in an Elementor widget had the same problem.
+     */
+    public static function withoutShortcodes($jsst_html) {
+        $jsst_html = (string) $jsst_html;
+        if (strpos($jsst_html, '[') === false && strpos($jsst_html, ']') === false) {
+            return $jsst_html;
+        }
+        $jsst_safe = preg_replace_callback(
+            '#(<(script|style)\b[^>]*>.*?</\2\s*>)|[\[\]]#is',
+            function ($jsst_match) {
+                if (!empty($jsst_match[1])) {
+                    return $jsst_match[1];
+                }
+                return ($jsst_match[0] === '[') ? '&#091;' : '&#093;';
+            },
+            $jsst_html
+        );
+        if ($jsst_safe === null) {
+            // The pattern gave up (backtracking limit). Encode everything:
+            // a broken inline script is better than a shortcode that runs.
+            $jsst_safe = str_replace(array('[', ']'), array('&#091;', '&#093;'), $jsst_html);
+        }
+        return $jsst_safe;
     }
 
     /* =====================================================================

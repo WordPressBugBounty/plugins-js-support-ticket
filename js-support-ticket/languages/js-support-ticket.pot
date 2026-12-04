@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: JS Help Desk – AI-Powered Support & Ticketing System 5.0.9\n"
+"Project-Id-Version: JS Help Desk – AI-Powered Support & Ticketing System 5.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/js-support-ticket\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-31T05:27:13+00:00\n"
+"POT-Creation-Date: 2026-12-02T12:00:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: js-support-ticket\n"
@@ -40780,4 +40780,12 @@ msgstr ""
 
 #: modules/configuration/tpls/admin_configurations.php
 msgid "Tracking numbers deleted in that run"
+msgstr ""
+
+#: js-support-ticket-emailsuite/includes/classes/emailpiping/inbox.php
+msgid "It was sent by an agent who may not answer the customer on this ticket, so it was not added to the ticket."
+msgstr ""
+
+#: js-support-ticket-emailsuite/modules/emailpiping/model.php
+msgid "was sent by an agent who may not answer the customer on this ticket, so it was not added to the ticket."
 msgstr ""

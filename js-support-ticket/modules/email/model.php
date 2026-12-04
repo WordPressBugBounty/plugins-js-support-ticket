@@ -1956,9 +1956,23 @@ class JSSTemailModel {
     }
 
     private function replaceMatches(&$jsst_string, $jsst_matcharray) {
-        foreach ($jsst_matcharray AS $jsst_find => $jsst_replace) {
-            $jsst_string = jssupportticketphplib::JSST_str_replace($jsst_find, $jsst_replace, $jsst_string);
+        /* One pass. Replacing one placeholder at a time searched the text
+           already put in for the placeholders after it, so "{TICKETURL}" or
+           "{EMAIL}" typed into a subject, a message or a custom field was
+           expanded as if the template had said it. What a customer or agent
+           wrote now goes into the e-mail exactly as written. As before, a
+           value that is null leaves its placeholder as it is. */
+        if ($jsst_string === null || $jsst_string === '' || !is_array($jsst_matcharray)) {
+            return;
         }
+        $jsst_pairs = array();
+        foreach ($jsst_matcharray AS $jsst_find => $jsst_replace) {
+            if ($jsst_replace === null || (string) $jsst_find === '') {
+                continue;
+            }
+            $jsst_pairs[(string) $jsst_find] = is_scalar($jsst_replace) ? (string) $jsst_replace : '';
+        }
+        $jsst_string = strtr((string) $jsst_string, $jsst_pairs);
     }
 
     function sendEmail($jsst_recevierEmail, $jsst_subject, $jsst_body, $jsst_senderEmail, $jsst_senderName, $jsst_attachments, $jsst_action, $jsst_actionfor='') {

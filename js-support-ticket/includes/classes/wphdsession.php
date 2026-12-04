@@ -25,18 +25,45 @@ class JSSTwphdsession {
         return $this->jsst_sessionid;
     }
 
+    /* How long a session lasts, and how long before it is extended. The
+       cookie carries both, signed; a value later than these allow is refused. */
+    const LIFETIME = 1800;
+    const RENEW_AFTER = 3600;
+    /* Clock difference between web servers tolerated in those checks. */
+    const CLOCK_SLACK = 300;
+
     function init(){
+        $jsst_valid = false;
         if (isset($_COOKIE['_wpjshd_session_'])) {
             $jsst_cookie = jssupportticket::JSST_sanitizeData(stripslashes($_COOKIE['_wpjshd_session_'])); // JSST_sanitizeData() function uses wordpress santize functions
             $jsst_user_cookie = jssupportticketphplib::JSST_explode('/', $jsst_cookie);
-            $this->jsst_sessionid = jssupportticketphplib::JSST_preg_replace("/[^A-Za-z0-9_]/", '', $jsst_user_cookie[0]);
-            $this->jsst_sessionexpire = absint($jsst_user_cookie[1]);
-            $this->jsst_nextsessionexpire = absint($jsst_user_cookie[2]);
-            // Update options session expiration
-            if (time() > $this->jsst_nextsessionexpire) {
-                $this->jshd_set_cookies_expiration();
+            /* Only a session this site issued is used: the cookie is signed,
+               and its times can be no later than the site would have set
+               them. A visitor could otherwise pick their own session id and
+               keep its stored data for as long as they liked (reported by
+               Patchstack against 5.0.9). A cookie from before 5.1.0 has no
+               signature and is replaced by a new session. */
+            if (is_array($jsst_user_cookie) && count($jsst_user_cookie) === 4) {
+                $jsst_id = jssupportticketphplib::JSST_preg_replace("/[^A-Za-z0-9_]/", '', $jsst_user_cookie[0]);
+                $jsst_expire = absint($jsst_user_cookie[1]);
+                $jsst_next = absint($jsst_user_cookie[2]);
+                $jsst_now = time();
+                if ($jsst_id !== ''
+                    && hash_equals(self::signature($jsst_id, $jsst_expire, $jsst_next), (string) $jsst_user_cookie[3])
+                    && $jsst_expire <= $jsst_now + self::LIFETIME + self::CLOCK_SLACK
+                    && $jsst_next <= $jsst_now + self::RENEW_AFTER + self::CLOCK_SLACK) {
+                    $jsst_valid = true;
+                    $this->jsst_sessionid = $jsst_id;
+                    $this->jsst_sessionexpire = $jsst_expire;
+                    $this->jsst_nextsessionexpire = $jsst_next;
+                    // Update options session expiration
+                    if ($jsst_now > $this->jsst_nextsessionexpire) {
+                        $this->jshd_set_cookies_expiration();
+                    }
+                }
             }
-        } else {
+        }
+        if (!$jsst_valid) {
             $jsst_sessionid = $this->jshd_generate_id();
             $this->jsst_sessionid = $jsst_sessionid . get_option( '_wpjshd_session_', 0 );
             $this->jshd_set_cookies_expiration();
@@ -46,8 +73,13 @@ class JSSTwphdsession {
     }
 
     private function jshd_set_cookies_expiration(){
-        $this->jsst_sessionexpire = time() + (int)(30*60);
-        $this->jsst_nextsessionexpire = time() + (int)(60*60);
+        $this->jsst_sessionexpire = time() + self::LIFETIME;
+        $this->jsst_nextsessionexpire = time() + self::RENEW_AFTER;
+    }
+
+    /** The cookie's signature over its id and both times, with this site's keys. */
+    private static function signature($jsst_id, $jsst_expire, $jsst_next) {
+        return jssupportticket::cookieSignature('_wpjshd_session_', $jsst_id . '/' . (int) $jsst_expire . '/' . (int) $jsst_next);
     }
 
     private function jshd_generate_id(){
@@ -68,7 +100,11 @@ class JSSTwphdsession {
         $jsst_cookiepath   = defined('COOKIEPATH') ? COOKIEPATH : '/';
         $jsst_cookiedomain = defined('COOKIE_DOMAIN') ? COOKIE_DOMAIN : '';
 
-        jssupportticketphplib::JSST_setcookie( '_wpjshd_session_', $this->jsst_sessionid . '/' . $this->jsst_sessionexpire . '/' . $this->jsst_nextsessionexpire , $this->jsst_sessionexpire, $jsst_cookiepath, $jsst_cookiedomain);
+        /* Read only by the server: HttpOnly, SameSite=Lax (so another site's
+           form post does not carry it), and Secure on an https site. */
+        $jsst_value = $this->jsst_sessionid . '/' . $this->jsst_sessionexpire . '/' . $this->jsst_nextsessionexpire;
+        $jsst_value .= '/' . self::signature($this->jsst_sessionid, $this->jsst_sessionexpire, $this->jsst_nextsessionexpire);
+        jssupportticketphplib::JSST_setcookie( '_wpjshd_session_', $jsst_value, $this->jsst_sessionexpire, $jsst_cookiepath, $jsst_cookiedomain, is_ssl(), true);
         $jsst_count = get_option( '_wpjshd_session_', 0 );
         update_option( '_wpjshd_session_', ++$jsst_count);
     }

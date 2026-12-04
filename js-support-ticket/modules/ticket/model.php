@@ -1493,6 +1493,22 @@ class JSSTticketModel {
             return false;
         }
 
+        /* Every notification about this ticket goes to this address, through
+           wp_mail(), which reads "a@x.example, b@y.example" as two recipients.
+           Nothing checked it, so one guest ticket could make the site mail the
+           visitor's own text to a list of strangers, and keep mailing them the
+           ticket's private link. One real address, or none: this is where
+           every door comes through (browser, e-mail piping, REST, live chat). */
+        if (isset($jsst_data['email']) && !is_array($jsst_data['email']) && trim((string) $jsst_data['email']) !== '') {
+            $jsst_data['email'] = trim((string) $jsst_data['email']);
+            if (!is_email($jsst_data['email']) || sanitize_email($jsst_data['email']) !== $jsst_data['email']) {
+                JSSTmessage::setMessage(esc_html(__('That is not a valid e-mail address.', 'js-support-ticket')), 'error');
+                return false;
+            }
+        } elseif (isset($jsst_data['email']) && is_array($jsst_data['email'])) {
+            return false;
+        }
+
         /* Duplicate submissions are caught just before the row is written, by
            JSSTsubmitguard - see there. The old check that stood here (same
            email and subject within 15 seconds) missed a retry after 15 seconds

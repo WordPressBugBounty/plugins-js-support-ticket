@@ -269,7 +269,11 @@ class JSSTuploads {
     function storeTicketViaEmailAttachment($jsst_idsarray,$jsst_key,$jsst_value){
         $this->jsst_email_refusal = '';
         $jsst_ticketid = $jsst_idsarray[0];
-        if(!is_numeric($jsst_ticketid))
+        /* A ticket that exists, or nothing is saved: mail the desk refused
+           came here with ticket 0 and its files were written to the
+           attachment folder with no ticket to belong to, kept forever.
+           (5.1.0 review) */
+        if(!is_numeric($jsst_ticketid) || (int) $jsst_ticketid <= 0)
             return false;
         $jsst_name = sanitize_file_name((string) $jsst_key);
         $jsst_check = $this->checkEmailAttachment($jsst_name, (string) $jsst_value);

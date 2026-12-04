@@ -3,7 +3,7 @@ Contributors: rabilal
 Tags: helpdesk, support ticket, ticketing system, customer support, knowledge base
 Requires at least: 5.5
 Tested up to: 7.1
-Stable tag: 5.0.9
+Stable tag: 5.1.0
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -209,6 +209,12 @@ The [documentation](https://jshelpdesk.com/docs/) covers setup and every add-on,
 
 == Changelog ==
 
+= 5.1.0 =
+* Security hardening. Update your add-ons too.
+* Improved: files attached to knowledge-base articles and downloads are protected like ticket attachments.
+* Improved: a ticket's e-mail address must be one valid address.
+* Fixed: pages that show a visitor's own form data are no longer kept by page caches.
+
 = 5.0.9 =
 * Improved: attachment folder protection now also works on OpenLiteSpeed servers, which ignore the usual deny rule in .htaccess. The plugin updates the file it wrote earlier the next time an administrator opens wp-admin.
 * On OpenLiteSpeed, ask your host to restart the web server once after updating: it keeps using the old protection file until it restarts. Until then the notice "Ticket attachments can be downloaded by anyone who has the file address" may stay.
@@ -345,8 +351,8 @@ See the [full changelog](https://plugins.trac.wordpress.org/browser/js-support-t
 
 == Upgrade Notice ==
 
-= 5.0.9 =
-Attachment folder protection now also works on OpenLiteSpeed servers. On OpenLiteSpeed, ask your host to restart the web server once after updating. Recommended for all sites.
+= 5.1.0 =
+Security hardening, most important for sites that show the help desk with its blocks or a page builder such as Elementor. Recommended for all sites.
 
 == Privacy & Third-Party Service Disclosure ==
 

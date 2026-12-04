@@ -222,15 +222,20 @@ class JSSTreplyModel {
         if (isset($jsst_data['assigntome']) && $jsst_data['assigntome'] == 1) {
             JSSTincluder::getJSModel('ticket')->ticketAssignToMe($jsst_data['ticketid'], $jsst_staffid);
         }
+        /* These two names come from outside: a piped e-mail's From name (any
+           text the sender chose, decoded from MIME) and the autopilot setting.
+           They are read before JSST_sanitizeData() below and written back
+           over the cleaned value, so they are cleaned here. Every screen
+           escapes the name today; this keeps markup out of the table. */
         if(isset($jsst_data['ticketviaemail'])){
             if($jsst_data['ticketviaemail'] == 1)
-                $jsst_currentUserName = $jsst_data['name'];
+                $jsst_currentUserName = sanitize_text_field((string) (isset($jsst_data['name']) ? $jsst_data['name'] : ''));
         }
         // An autopilot reply is stored while impersonating an administrator, so
         // without this the customer sees that administrator's display name on a
         // machine-written message and the configured autopilot name is ignored.
         if(isset($jsst_data['ticketviaautopilot']) && $jsst_data['ticketviaautopilot'] == 1){
-            $jsst_currentUserName = $jsst_data['name'];
+            $jsst_currentUserName = sanitize_text_field((string) (isset($jsst_data['name']) ? $jsst_data['name'] : ''));
         }
         /* Always a new row. No caller edits through here, and a kept id let the
            table overwrite any reply by number (security report, 1 Nov 2026). */
