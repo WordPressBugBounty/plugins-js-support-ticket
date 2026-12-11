@@ -2,8 +2,8 @@
 Contributors: rabilal
 Tags: helpdesk, support ticket, ticketing system, customer support, knowledge base
 Requires at least: 5.5
-Tested up to: 7.1
-Stable tag: 5.1.0
+Tested up to: 7.2
+Stable tag: 5.1.1
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -209,6 +209,11 @@ The [documentation](https://jshelpdesk.com/docs/) covers setup and every add-on,
 
 == Changelog ==
 
+= 5.1.1 =
+* Security hardening.
+* Fixed: with anonymous replies on, the customer dashboard's latest-tickets box no longer shows the name of the agent who replied.
+* Fixed: a reply or note added by an automation rule or another integration while a form was being sent could save that form's text instead of its own.
+
 = 5.1.0 =
 * Security hardening. Update your add-ons too.
 * Improved: files attached to knowledge-base articles and downloads are protected like ticket attachments.
@@ -351,8 +356,8 @@ See the [full changelog](https://plugins.trac.wordpress.org/browser/js-support-t
 
 == Upgrade Notice ==
 
-= 5.1.0 =
-Security hardening, most important for sites that show the help desk with its blocks or a page builder such as Elementor. Recommended for all sites.
+= 5.1.1 =
+Security hardening and fixes. Recommended for all sites.
 
 == Privacy & Third-Party Service Disclosure ==
 

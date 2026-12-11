@@ -56,7 +56,7 @@ JSSTmessage::getMessage();
                             <tr>
                                 <th scope="row" class="jsst-col-name">
                                     <span class="jsst-table-name"><?php echo esc_html($jsst_request->subject); ?></span>
-                                    <span class="jsst-table-sub"><?php echo wp_kses($jsst_request->message, JSST_ALLOWED_TAGS); ?></span>
+                                    <span class="jsst-table-sub"><?php /* A customer's text: JSST_ALLOWED_TAGS is for the plugin's own markup and keeps onclick. (5.1.1) */ echo JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_request->message)); ?></span>
                                 </th>
                                 <td class="jsst-col-fit"><?php echo esc_html($jsst_request->user_email); ?></td>
                                 <td class="jsst-col-fit"><span class="<?php echo esc_attr($jsst_state[0]); ?>"><?php echo esc_html($jsst_state[1]); ?></span></td>

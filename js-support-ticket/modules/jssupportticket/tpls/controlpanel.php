@@ -1066,7 +1066,14 @@ if (jssupportticket::$_config['offline'] == 2) {
                                                         echo esc_html( __( 'You replied', 'js-support-ticket' ) ).' ';
                                                     else:
                                                         echo esc_html( __( 'Reply from', 'js-support-ticket' ) ).' ';
-                                                        echo esc_html($jsst_ticket->last_reply_name).' ';
+                                                        /* The same rule as the ticket page: with anonymous
+                                                           replies on, the customer sees the desk's name, not
+                                                           the agent's (customer report, 8 Dec 2026; 5.1.1). */
+                                                        if (jssupportticket::$_config['anonymous_name_on_ticket_reply'] == 1):
+                                                            echo esc_html(jssupportticket::$_config['title']).' ';
+                                                        else:
+                                                            echo esc_html($jsst_ticket->last_reply_name).' ';
+                                                        endif;
                                                     endif;
                                                     echo esc_html( human_time_diff( strtotime( $jsst_ticket->last_reply_created ), current_time( 'timestamp' ) ) ); ?> <?php echo esc_html( __( 'ago', 'js-support-ticket' ) );
                                                 else:

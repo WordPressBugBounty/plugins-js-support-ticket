@@ -87,7 +87,7 @@ class JSSTgdprModel {
             $jsst_data['status'] = 1;
     	}
     	$jsst_data = jssupportticket::JSST_sanitizeData($jsst_data); // JSST_sanitizeData() function uses wordpress santize functions
-    	$jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($_POST['message']);
+    	$jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($_POST['message']);
     	$jsst_row = JSSTincluder::getJSTable('erasedatarequests');
     	$jsst_data = JSSTincluder::getJSmodel('jssupportticket')->stripslashesFull($jsst_data);// remove slashes with quotes.
     	$jsst_error = 0;

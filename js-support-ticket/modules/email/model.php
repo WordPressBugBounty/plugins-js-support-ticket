@@ -2468,10 +2468,11 @@ class JSSTemailModel {
             $jsst_mail->Subject = 'SMTP Test email From :'.site_url();
             $jsst_mail->Body    = 'This is body text for SMTP test email from :'.site_url();
             $jsst_mail->send();
-            $jsst_error['text'] = 'Test email has been sent on : '. $jsst_adminEmail;
+            // Shown with .html(): escaped, as the server's reply below can carry markup (5.1.1).
+            $jsst_error['text'] = esc_html('Test email has been sent on : '. $jsst_adminEmail);
             $jsst_error['type'] = 0;
         } catch (Exception $jsst_e) {
-            $jsst_error['text'] = 'Message could not be sent. Mailer Error: '. $jsst_mail->ErrorInfo;
+            $jsst_error['text'] = esc_html('Message could not be sent. Mailer Error: '. $jsst_mail->ErrorInfo);
             $jsst_error['type'] = 1;
         }
         return wp_json_encode($jsst_error);;

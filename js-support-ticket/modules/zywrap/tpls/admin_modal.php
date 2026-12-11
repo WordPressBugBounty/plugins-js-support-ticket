@@ -3,6 +3,10 @@ if (!defined('ABSPATH')) die('Restricted Access');
 
 // 1. NONCE & MODEL LOADING
 $js_ticket_zywrap_nonce = wp_create_nonce('zywrap_ajax_action');
+// The ticket on screen (5.1.1). It used to come from the address bar, where a
+// repeated jssupportticketid could make the Co-Pilot read a different ticket.
+$js_ticket_zywrap_ticketid = (isset(jssupportticket::$jsst_data[0]) && is_object(jssupportticket::$jsst_data[0]) && !empty(jssupportticket::$jsst_data[0]->id))
+    ? (int) jssupportticket::$jsst_data[0]->id : 0;
 $js_ticket_zywrap_model = JSSTincluder::getJSModel('zywrap');
 
 // 2. ENQUEUE SCRIPTS
@@ -326,7 +330,7 @@ window.ZywrapFormatter = {
 };
 
 jQuery(document).ready(function(\$) {
-    var currentTicketId = \$('input[name=\"jssupportticketid\"]').val() || new URLSearchParams(window.location.search).get('jssupportticketid');
+    var currentTicketId = " . (int) $js_ticket_zywrap_ticketid . ";
 
     var zy_i18n = {
         unconfigured_alert: '" . esc_js(__('Zywrap AI Co-Pilot is not configured! Please navigate to Zywrap AI Settings to connect your API key and unlock AI Auto-Replies.', 'js-support-ticket')) . "',
@@ -348,7 +352,9 @@ jQuery(document).ready(function(\$) {
 
     function openZywrapModal(targetTab) {
         \$('#jsst-zywrap-backdrop, #jsst-zywrap-modal').fadeIn(200);
-        if (targetTab) {
+        /* targetTab is a button's data-tab, written into a selector: only a plain
+           tab name, or a quote in it could select and click any control. (5.1.1) */
+        if (targetTab && /^[A-Za-z0-9_-]+\$/.test(String(targetTab))) {
             setTimeout(function() { \$('.zywrap-intent-tab[data-target=\"' + targetTab + '\"]').trigger('click'); }, 50);
         } else if (\$('#zywrap-active-wrapper').val() === '') {
             \$('.zywrap-action-card[data-code=\"ticket_thread_reply_composer\"]').trigger('click');
@@ -399,7 +405,7 @@ jQuery(document).ready(function(\$) {
         }, function(response) {
             var res = typeof response === 'object' ? response : JSON.parse(response);
             if (!res.success) {
-                \$('#zywrap-dynamic-playground').html('<div class=\"js-ticket-zywrap-status-tag-error\">' + zy_i18n.error_prefix + ' ' + res.data.message + '</div>');
+                \$('#zywrap-dynamic-playground').html('<div class=\"js-ticket-zywrap-status-tag-error\">' + zy_i18n.error_prefix + ' ' + ZywrapFormatter.escapeHTML(res.data && res.data.message) + '</div>');
                 return;
             }
 
@@ -428,15 +434,15 @@ jQuery(document).ready(function(\$) {
                 html += '<div class=\"js-ticket-zywrap-instructions-card\">';
                 if (apiData.schema.req) {
                     \$.each(apiData.schema.req, function(key, v) {
-                        var label = toTitleCase(key), placeholder = v.d ? v.d : '', defaultVal = getSmartDefaultValue(key, label); 
-                        html += '<div class=\"js-ticket-zywrap-pg-form-group\"><label class=\"js-ticket-zywrap-pg-label\">' + label + ' <span class=\"js-ticket-zywrap-required\">*</span></label><textarea class=\"zywrap-dyn-var js-ticket-zywrap-pg-textarea\" data-key=\"' + key + '\" placeholder=\"' + placeholder + '\" rows=\"4\">' + defaultVal + '</textarea></div>';
+                        var rawLabel = toTitleCase(String(key)), label = ZywrapFormatter.escapeHTML(rawLabel), safeKey = ZywrapFormatter.escapeHTML(key), placeholder = ZywrapFormatter.escapeHTML(v && v.d ? v.d : ''), defaultVal = ZywrapFormatter.escapeHTML(getSmartDefaultValue(String(key), rawLabel)); 
+                        html += '<div class=\"js-ticket-zywrap-pg-form-group\"><label class=\"js-ticket-zywrap-pg-label\">' + label + ' <span class=\"js-ticket-zywrap-required\">*</span></label><textarea class=\"zywrap-dyn-var js-ticket-zywrap-pg-textarea\" data-key=\"' + safeKey + '\" placeholder=\"' + placeholder + '\" rows=\"4\">' + defaultVal + '</textarea></div>';
                     });
                 }
                 if (apiData.schema.opt) {
                     html += '<hr class=\"js-ticket-zywrap-divider-dashed\">';
                     \$.each(apiData.schema.opt, function(key, v) {
-                        var label = toTitleCase(key), placeholder = v.d ? v.d : '', defaultVal = getSmartDefaultValue(key, label); 
-                        html += '<div class=\"js-ticket-zywrap-pg-form-group\"><label class=\"js-ticket-zywrap-pg-label\">' + label + ' <span class=\"js-ticket-zywrap-label-opt\">' + zy_i18n.optional_label + '</span></label><textarea class=\"zywrap-dyn-var js-ticket-zywrap-pg-textarea\" data-key=\"' + key + '\" placeholder=\"' + placeholder + '\" rows=\"2\">' + defaultVal + '</textarea></div>';
+                        var rawLabel = toTitleCase(String(key)), label = ZywrapFormatter.escapeHTML(rawLabel), safeKey = ZywrapFormatter.escapeHTML(key), placeholder = ZywrapFormatter.escapeHTML(v && v.d ? v.d : ''), defaultVal = ZywrapFormatter.escapeHTML(getSmartDefaultValue(String(key), rawLabel)); 
+                        html += '<div class=\"js-ticket-zywrap-pg-form-group\"><label class=\"js-ticket-zywrap-pg-label\">' + label + ' <span class=\"js-ticket-zywrap-label-opt\">' + zy_i18n.optional_label + '</span></label><textarea class=\"zywrap-dyn-var js-ticket-zywrap-pg-textarea\" data-key=\"' + safeKey + '\" placeholder=\"' + placeholder + '\" rows=\"2\">' + defaultVal + '</textarea></div>';
                     });
                 }
                 html += '</div>';
@@ -509,85 +515,8 @@ jQuery(document).ready(function(\$) {
         \$('#jsst-zywrap-backdrop, #jsst-zywrap-modal').fadeOut(200); 
     });
 
-    \$(document).off('click', '.zywrap-inline-ai-btn').on('click', '.zywrap-inline-ai-btn', function(e) {
-        e.preventDefault();
-        var btn = \$(this), wrapperCode = btn.data('wrapper'), actionName = btn.text().trim(); 
-        
-        var specificMessageText = btn.closest('.zywrap-inline-actions').prev('.note-msg, .js-tkt-det-tkt-msg').text().trim();
-        if(!specificMessageText) specificMessageText = btn.closest('.js-ticket-thread, .ticket-details').find('.note-msg, .js-tkt-det-tkt-msg').text().trim();
-
-        var resultBox = btn.closest('.zywrap-inline-actions').next('.zywrap-inline-result');
-        if (btn.data('active') != '1') {
-            resultBox.html('<div class=\"js-ticket-zywrap-status-card js-ticket-zywrap-status-inactive\"><strong>' + zy_i18n.unlock_title + '</strong><br>' + zy_i18n.unlock_desc + '<br><a href=\"?page=aiagent&jstlay=aiagent_settings\">' + zy_i18n.configure_link + '</a></div>').slideDown(200);
-            return;
-        }
-
-        var inlineVars = { 'ticketThread': specificMessageText, 'message': specificMessageText, 'text': specificMessageText };
-        var finalPrompt = specificMessageText, reqLanguage = ''; 
-
-        if (wrapperCode === 'tl_supp_tick_tran_loca_926d_base') {
-            var targetLang = btn.data('lang') || 'English'; 
-            reqLanguage = targetLang; 
-            actionName = zy_i18n.translate_to + ' ' + targetLang; 
-        }
-
-        if (wrapperCode === 'ee_support_ticket_detail_extraction_base') actionName = zy_i18n.extract_details;
-
-        btn.prop('disabled', true).css('opacity', '0.5');
-        resultBox.html('<span class=\"spinner is-active\" style=\"float:none; margin:0 5px 0 0; width:14px; height:14px;\"></span> ' + zy_i18n.ai_executing + ' ' + actionName + '...').slideDown(200);
-
-        var defaultModel = '" . esc_js($js_ticket_global_default_model) . "';
-        var ajaxPayload = {
-            action: 'jsticket_ajax', 
-            jstmod: 'zywrap', 
-            task: 'generateReply', 
-            tone: 'professional',
-            language: reqLanguage, 
-            wrapper_code: wrapperCode, 
-            prompt: finalPrompt, 
-            variables: JSON.stringify(inlineVars), 
-            _wpnonce: '" . esc_js($js_ticket_zywrap_nonce) . "' 
-        };
-
-        if (defaultModel !== '') {
-            ajaxPayload.model_code = defaultModel;
-        }
-
-        \$.post(ajaxurl, ajaxPayload, function(response) {
-            btn.prop('disabled', false).css('opacity', '1');
-            try {
-                var cleanResponse = response;
-                if (typeof response === 'string') {
-                    var jsonStart = response.indexOf('{'), jsonEnd = response.lastIndexOf('}');
-                    if (jsonStart !== -1 && jsonEnd !== -1) { cleanResponse = response.substring(jsonStart, jsonEnd + 1); }
-                }
-                var data = typeof cleanResponse === 'object' ? cleanResponse : JSON.parse(cleanResponse);
-                
-                if(data.success) {
-                    var headerHtml = '<div style=\"font-weight:600; margin-bottom:15px; border-bottom:1px solid #cbd5e1; padding-bottom:8px; color:#1e40af; display:flex; align-items:center; gap:6px;\">';
-                    headerHtml += '<span class=\"dashicons dashicons-superhero-alt\" style=\"font-size:18px; width:18px; height:18px;\"></span>';
-                    headerHtml += zy_i18n.ai_insight + ' ' + actionName + '</div>'; 
-                    
-                    var rawOutput = data.data.output;
-                    var formattedOutput = '';
-
-                    try {
-                        var possibleJsonString = rawOutput.replace(/^```json/i, '').replace(/```\$/i, '').trim();
-                        var parsedJson = JSON.parse(possibleJsonString);
-                        formattedOutput = '<div class=\"zywrap-json-content\">' + ZywrapFormatter.formatJSON(parsedJson) + '</div>';
-                    } catch(e) {
-                        formattedOutput = '<div class=\"zywrap-markdown-content\">' + ZywrapFormatter.toHTML(rawOutput) + '</div>';
-                    }
-                    
-                    resultBox.html(headerHtml + formattedOutput);
-                } else {
-                    resultBox.html('<span style=\"color:#ef4444;\">' + zy_i18n.error_prefix + ' ' + ZywrapFormatter.escapeHTML(data.data.message || data.message) + '</span>');
-                }
-            } catch(e) {
-                resultBox.html('<span style=\"color:#ef4444;\">' + zy_i18n.sys_error + '</span>');
-            }
-        });
-    });
+    /* The inline-AI button handler (.zywrap-inline-ai-btn) was removed in 5.1.1:
+       nothing prints that button any more. */
 });
 ";
 wp_add_inline_script('js-support-ticket-main-js', $jsst_jssupportticket_js);

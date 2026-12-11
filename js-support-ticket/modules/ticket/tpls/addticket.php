@@ -284,7 +284,7 @@ if (jssupportticket::$_config['offline'] == 2) {
                            The fallback only matters if something produces an AI
                            card without one. */
                         html += '<span class=\"jsst-ai-badge\">' + (item.badge || '". esc_html(__('Powered by AI', 'js-support-ticket')) ."') + '</span>';
-                        html += '<p class=\"jsst-ai-text\">' + item.excerpt + '</p>';
+                        html += '<p class=\"jsst-ai-text\">' + jsstEscInstantResolve(item.excerpt) + '</p>';
                         html += '</div>';
                         html += '</div>';
                         aiHtml += html;

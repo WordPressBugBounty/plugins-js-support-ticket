@@ -34,8 +34,8 @@ if (jssupportticket::$_config['offline'] == 2) {
         $jsst_companyreadonly = !empty(jssupportticket::$jsst_data['company_readonly']);
 
         wp_enqueue_script('file_validate.js', JSST_PLUGIN_URL . 'includes/js/file_validate.js', array(), jssupportticket::$_config['productversion'], true);
-        wp_enqueue_script('jquery-ui-tabs');
-        wp_enqueue_script('jquery.cluetip.min.js', JSST_PLUGIN_URL . 'includes/js/jquery.cluetip.min.js', array(), jssupportticket::$_config['productversion'], true);
+        /* jquery-ui-tabs is no longer loaded here: this page has no tabs. (5.1.1) */
+        /* jquery.cluetip is no longer loaded here: nothing on this page started it. (5.1.1) */
         wp_enqueue_script( 'hoverIntent' );
     wp_enqueue_style('jquery.cluetip', JSST_PLUGIN_URL . 'includes/css/jquery.cluetip.css', array(), jssupportticket::$_config['productversion']);
         wp_enqueue_script('timer.js', JSST_PLUGIN_URL . 'includes/js/timer.jquery.js', array(), jssupportticket::$_config['productversion'], true);
@@ -185,9 +185,10 @@ if (jssupportticket::$_config['offline'] == 2) {
                     e.preventDefault();
                 });
                 ";
-                if($jsst_printflag != true){
-                    $jsst_jssupportticket_js .="jQuery('#tabs').tabs();";
-                }
+                /* jQuery UI Tabs was started here on the id tabs, and no element of
+                   this page has that id: the only one could come from a ticket's own
+                   text, whose tab link was then fetched and its HTML run (reported
+                   by Patchstack against 5.1.0, on the admin screen). Removed. (5.1.1) */
                 $jsst_jssupportticket_js .="
 
                 jQuery('#tk_attachment_add').click(function () {
@@ -693,93 +694,6 @@ if (jssupportticket::$_config['offline'] == 2) {
                     jsstConfirmOn(button, "'.esc_js(__("Added", "js-support-ticket")).'");
                 }
 
-                // Event listener for Replies Filter dropdown
-                jQuery("#js-ticket-replies-filter").on("change", function() {
-                    const selectedFilter = jQuery(this).val();
-                    const activeTicketItem = matchingTicketsList.find(".js-ticket-list-item.active");
-                    
-                    if (!activeTicketItem.length) {
-                        jsstSuggestNote("'.esc_js(__("Choose a ticket first.", "js-support-ticket")).'");
-                        return;
-                    }
-                    
-                    const ticketId = activeTicketItem.data("ticket-id");
-                    const ticketTitle = activeTicketItem.find(".js-ticket-title").text();
-                    
-                    // Show loading message
-                    jsReplyShowLoading();
-                    
-                    // Fetch replies based on filter and ticket ID
-                    jQuery.post(ajaxurl, {
-                        action: "jsticket_ajax",
-                        jstmod: "'.$jsst_jstreplymod.'",
-                        task: "getFilteredReplies",
-                        ticket_id: ticketId,
-                        filter: selectedFilter,
-                        "_wpnonce": "'. esc_attr(wp_create_nonce("get-filtered-replies")).'"
-                    }, function(data) {
-                        jsReplyHideLoading();
-                        
-                        if (data.success) {
-                            const ticket = {
-                                id: ticketId,
-                                text: ticketTitle
-                            };
-                            displayTicketReplies(ticket, data.data.replies);
-                        } else {
-                            jsstSuggestNote(data.message || "'.esc_js(__("Those replies could not be read.", "js-support-ticket")).'");
-                        }
-                    }).fail(function() {
-                        jsReplyHideLoading();
-                        jsstSuggestNote("'.esc_js(__("Those replies could not be read. Try again.", "js-support-ticket")).'");
-                    });
-                });
-
-                // Modify the ticket click handler to set active state and store ticket ID
-                matchingTicketsList.on("click", ".js-ticket-list-item", function() {
-                    // Remove active class from all items
-                    matchingTicketsList.find(".js-ticket-list-item").removeClass("active");
-                    
-                    // Add active class to clicked item
-                    const listItem = jQuery(this);
-                    listItem.addClass("active");
-                    
-                    // const ticketId1 = activeTicketItem.data("ticket-id");
-                    const ticketId = listItem.data("ticket-id");
-                    const ticketTitle = listItem.find(".js-ticket-title").text();
-                    
-                    // Show loading message
-                    jsReplyShowLoading();
-                    
-                    // Reset filter to "all" when selecting a new ticket
-                    jQuery("#js-ticket-replies-filter").val("all");
-                    
-                    // Fetch all replies initially
-                    jQuery.post(ajaxurl, {
-                        action: "jsticket_ajax",
-                        jstmod: "'.$jsst_jstreplymod.'",
-                        task: "getFilteredReplies",
-                        ticket_id: ticketId,
-                        filter: "all",
-                        "_wpnonce": "'. esc_attr(wp_create_nonce("get-filtered-replies")).'"
-                    }, function(data) {
-                        jsReplyHideLoading();
-                        
-                        if (data.success) {
-                            const ticket = {
-                                id: ticketId,
-                                text: ticketTitle
-                            };
-                            displayTicketReplies(ticket, data.data.replies);
-                        } else {
-                            jsstSuggestNote(data.message || "'.esc_js(__("Those replies could not be read.", "js-support-ticket")).'");
-                        }
-                    }).fail(function() {
-                        jsReplyHideLoading();
-                        jsstSuggestNote("'.esc_js(__("Those replies could not be read. Try again.", "js-support-ticket")).'");
-                    });
-                });
-
                 /* The per-reply toggle, same as the admin thread. Two states, so it
                    posts 0 or 2 and swaps its own label in place. Delegated,
                    because the thread is re-rendered by ajax. */
@@ -923,124 +837,12 @@ if (jssupportticket::$_config['offline'] == 2) {
                     matchingTicketsSection.removeClass("js-ticket-hidden");
                 }
 
-                // Function to display matching tickets
-                function displayMatchingTickets(matchingTickets) {
-                    // Parse if it is a string
-                    if (typeof matchingTickets === "string") {
-                        try {
-                            matchingTickets = JSON.parse(matchingTickets);
-                        } catch (e) {
-                            console.error("Failed to parse matchingTickets:", e);
-                            matchingTickets = [];
-                        }
-                    }
-                    
-                    matchingTicketsList.empty(); // Clear previous list
-                    selectedTicketRepliesSection.addClass("js-ticket-hidden"); // Hide replies section if open
-                    jQuery("#js-ticket-replies-filter").val("all"); // Reset filter when showing new tickets
-
-                    jQuery(".js-ticket-container").show();
-
-                    if (matchingTickets.length === 0) {
-                        matchingTicketsList.html(`<p class="js-ticket-id">'.__("No matching tickets found.", "js-support-ticket").'</p>`);
-                        matchingTicketsSection.removeClass("js-ticket-hidden");
-                        jsReplyHideLoading();
-                        matchingTicketsSection.removeClass("js-ticket-hidden");
-                        return;
-                    }
-
-                    jQuery.each(matchingTickets, (index, ticket) => {
-                        const listItem = jQuery("<li></li>")
-                            .addClass("js-ticket-list-item")
-                            .data("ticket-id", ticket.id) // Store ticket ID in data attribute
-                            .html(`<p class="js-ticket-id">'.__("Ticket ID", "js-support-ticket").': '.'`+ticket.ticketid+`</p><p class="js-ticket-title">`+ticket.text+`</p><p class="js-ticket-id">`+ticket.message+`</p>`);
-                        matchingTicketsList.append(listItem);
-                    });
-                    jsReplyHideLoading();
-                    matchingTicketsSection.removeClass("js-ticket-hidden");
-                }
-
                 function escapeHtml(unsafe) {
                     return unsafe
                         .replace(/&/g, "&amp;")
                         .replace(/</g, "&lt;")
                         .replace(/>/g, "&gt;")
                         .replace(/"/g, "&quot;")
-                }
-
-                // Function to display replies of a selected ticket
-                function displayTicketReplies(ticket, replies) {
-                    // Initialize replies as empty array if undefined
-                    if (typeof replies === "undefined") {
-                        replies = [];
-                    }
-                    
-                    // Parse if it is a string
-                    if (typeof replies === "string") {
-                        try {
-                            replies = JSON.parse(replies);
-                            // Ensure it is always an array after parsing
-                            if (!Array.isArray(replies)) {
-                                replies = [];
-                            }
-                        } catch (e) {
-                            console.error("Failed to parse replies:", e);
-                            replies = [];
-                        }
-                    }
-                    
-                    // Additional type checking
-                    if (!Array.isArray(replies)) {
-                        console.error("Replies is not an array:", replies);
-                        replies = [];
-                    }
-
-                    jQuery("#js-ticket-selected-ticket-replies-title").text(`'.__("Replies for:", "js-support-ticket").' `+ticket.text);
-                    selectedTicketRepliesContent.empty(); // Clear previous replies
-
-                    // Now safe to check length
-                    if (replies.length === 0) {
-                        selectedTicketRepliesContent.html(`<p class="js-ticket-id">'.__("No replies found for this ticket.", "js-support-ticket").'</p>`);
-                    } else {
-                        jQuery.each(replies, (index, reply) => {
-                            // Add null checks for reply properties
-                            const replyId = reply?.id || __("N/A", "js-support-ticket");
-                            const replyText = reply?.text || __("No content", "js-support-ticket");
-                            const replyName = reply?.name || __("No content", "js-support-ticket");
-                            const replyTimestamp = reply?.timestamp ? new Date(reply.timestamp).toLocaleString() : __("No date", "js-support-ticket");
-
-                            const replyDiv = jQuery("<div></div>")
-                                .addClass("js-ticket-reply-item")
-                                .html(`
-                                    <div class="js-ticket-reply-header">
-                                        <span class="js-ticket-reply-id">'.__("Reply By", "js-support-ticket").': `+escapeHtml(replyName)+`</span>
-                                        <span class="js-ticket-reply-timestamp">`+replyTimestamp+`</span>
-                                    </div>
-                                    <div class="js-ticket-reply-text">
-                                        `+replyText+`
-                                    </div>
-                                    <div class="js-ticket-reply-actions">
-                                        <button class="js-ticket-reply-action-btn copy-btn" data-reply-content="`+escapeHtml(replyText)+`">'.__('Copy', 'js-support-ticket').'</button>
-                                        <button class="js-ticket-reply-action-btn append-btn" data-reply-content="`+escapeHtml(replyText)+`">'.__('Append', 'js-support-ticket').'</button>
-                                    </div>
-                                `);
-                            selectedTicketRepliesContent.append(replyDiv);
-                        });
-
-                        // Attach event listeners
-                        selectedTicketRepliesContent.find(".copy-btn").on("click", function(e) {
-                            e.preventDefault();
-                            copyToClipboard(jQuery(this).data("reply-content"));
-                        });
-                        
-                        selectedTicketRepliesContent.find(".append-btn").on("click", function(e) {
-                            e.preventDefault();
-                            appendToReplyArea(jQuery(this).data("reply-content"));
-                        });
-                    }
-
-                    matchingTicketsSection.addClass("js-ticket-hidden");
-                    selectedTicketRepliesSection.removeClass("js-ticket-hidden");
                 }
 
                 // Event listener for Close Replies button
@@ -1243,16 +1045,16 @@ if (jssupportticket::$_config['offline'] == 2) {
                                         ?>
                                     <td class=""><?php 
                                         if(in_array('agent',jssupportticket::$_active_addons) && JSSTincluder::getJSModel('agent')->isUserStaff()){ //agent
-                                            echo wp_kses_post($jsst_history->message); 
+                                            echo JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_history->message)); /* 5.1.1 */ 
                                         }else{
                                             if($jsst_message == 'member'){ // message by the user, so show full message to user
-                                                echo wp_kses_post($jsst_history->message); 
+                                                echo JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_history->message)); /* 5.1.1 */ 
                                             }else{
                                                 if (jssupportticket::$_config['anonymous_name_on_ticket_reply'] == 1) { 
                                                     $jsst_historymessage = $jsst_history->message;
-                                                    echo wp_kses_post(jssupportticketphplib::JSST_preg_replace("/\([^)]+\)/","( ".__("Agent", "js-support-ticket")." )",$jsst_historymessage));
+                                                    echo JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post(jssupportticketphplib::JSST_preg_replace("/\([^)]+\)/","( ".__("Agent", "js-support-ticket")." )",$jsst_historymessage))); /* 5.1.1 */
                                                 }else{
-                                                    echo wp_kses_post($jsst_history->message); 
+                                                    echo JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_history->message)); /* 5.1.1 */ 
                                                 }
                                             }
                                         }                                           

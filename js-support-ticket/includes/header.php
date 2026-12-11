@@ -445,8 +445,15 @@ $jsst_jssupportticket_js ='
         if(found > 0){
             opt = "&";
         }
-        var newUrl = oldUrl+opt+"formid="+id; // Create new url
-        window.location.href = newUrl;
+        var newUrl = oldUrl+opt+"formid="+parseInt(id, 10); // Create new url
+        /* Only ever an address on this site. The address is read from an element
+           of the page, and written content (an article, a message) could carry an
+           element of the same class whose id is a javascript: or outside address.
+           (5.1.1) */
+        var jsstTarget;
+        try { jsstTarget = new URL(newUrl, window.location.href); } catch (jsstErr) { return; }
+        if (jsstTarget.origin !== window.location.origin || !/^https?:$/.test(jsstTarget.protocol)) { return; }
+        window.location.href = jsstTarget.href;
     }
 
     function jsShowLoading(){

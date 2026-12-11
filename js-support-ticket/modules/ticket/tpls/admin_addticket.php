@@ -127,7 +127,7 @@ $jsst_jssupportticket_js .='
             if (current_files < total_allow) {
                 jQuery(".tk_attachment_value_wrapperform").append(append_text);
             } else if ((current_files === total_allow) || (current_files > total_allow)) {
-                alert("'. __("File upload limit exceeds", "js-support-ticket") .'");
+                alert("'. esc_js(__("File upload limit exceeds", "js-support-ticket")) .'");
                 jQuery(obj).hide();
             }
         });

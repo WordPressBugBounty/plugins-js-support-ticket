@@ -196,7 +196,9 @@ class JSSTticketservice {
             $jsst_data['uid'] = 0;
         }
         $jsst_before = self::lastReplyId($jsst_ticketid);
-        JSSTincluder::getJSModel('reply')->storeReplies($jsst_data);
+        self::withoutFormFields(function () use ($jsst_data) {
+            JSSTincluder::getJSModel('reply')->storeReplies($jsst_data);
+        });
         $jsst_after = self::lastReplyId($jsst_ticketid);
         if ($jsst_after === $jsst_before) {
             return new WP_Error('jsst_reply_not_saved',
@@ -227,7 +229,9 @@ class JSSTticketservice {
         }
         $jsst_data['ticketid'] = $jsst_ticketid;
         $jsst_before = self::lastNoteId($jsst_ticketid);
-        JSSTincluder::getJSModel('note')->storeTicketInternalNote($jsst_data, $jsst_note);
+        self::withoutFormFields(function () use ($jsst_data, $jsst_note) {
+            JSSTincluder::getJSModel('note')->storeTicketInternalNote($jsst_data, $jsst_note);
+        });
         $jsst_after = self::lastNoteId($jsst_ticketid);
         if ($jsst_after === $jsst_before) {
             return new WP_Error('jsst_note_not_saved',
@@ -610,6 +614,44 @@ class JSSTticketservice {
             $jsst_subject['token'] = $jsst_options['token'];
         }
         return JSSTcapability::assert($jsst_action, $jsst_subject, $jsst_actor);
+    }
+
+    /**
+     * Run $jsst_work with the request's own reply and note form fields hidden.
+     *
+     * The models behind reply() and note() were written for their forms and
+     * read the posted text and files from the request. A command from code
+     * brings its own text and no files - but an automation rule on
+     * ticket.created or reply.added runs inside the very request that posted a
+     * form, so the reply it wrote carried the customer's own message, and tried
+     * to attach the customer's already-moved uploads a second time
+     * (customer report, 8 Dec 2026; 5.1.1). Put back afterwards, whatever happens,
+     * because the form's own code may still read them.
+     */
+    private static function withoutFormFields($jsst_work) {
+        $jsst_held = array('post' => array(), 'files' => array());
+        foreach (array('jsticket_message') as $jsst_field) {
+            if (array_key_exists($jsst_field, $_POST)) {
+                $jsst_held['post'][$jsst_field] = $_POST[$jsst_field];
+                unset($_POST[$jsst_field]);
+            }
+        }
+        foreach (array('filename', 'note_attachment') as $jsst_field) {
+            if (array_key_exists($jsst_field, $_FILES)) {
+                $jsst_held['files'][$jsst_field] = $_FILES[$jsst_field];
+                unset($_FILES[$jsst_field]);
+            }
+        }
+        try {
+            return call_user_func($jsst_work);
+        } finally {
+            foreach ($jsst_held['post'] as $jsst_field => $jsst_value) {
+                $_POST[$jsst_field] = $jsst_value;
+            }
+            foreach ($jsst_held['files'] as $jsst_field => $jsst_value) {
+                $_FILES[$jsst_field] = $jsst_value;
+            }
+        }
     }
 
     /** Whoever the caller says is acting, or whoever is on the request. */

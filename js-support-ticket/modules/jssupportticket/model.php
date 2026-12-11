@@ -1658,18 +1658,195 @@ $jsst_query = "SELECT product.product, COUNT(t.id) AS ticket_count
     }
 
     /**
-     * Ticket content as shown on a ticket page, without the image viewer's
-     * markers (`data-vbtype`, `data-href`).
-     *
-     * getSanitizedEditorData() strips `data-vbtype` on save, but replies are
-     * shown through html_entity_decode(), so an entity-encoded tag got past
-     * that and became a real attachment-viewer link on the page (reported by
-     * Wordfence against 5.0.4). Stripping on the way out also covers content
-     * stored before this and content saved by other routes. Run after
+     * A ticket message, reply or note as it is stored: getSanitizedEditorData()
+     * and then the rules for text written by someone other than its reader
+     * (see untrustedHtml()). The editor fields an administrator writes for the
+     * site (signatures, offline and visitor messages, articles) keep using
+     * getSanitizedEditorData() alone. Slashed, like getSanitizedEditorData().
+     * (5.1.1)
+     */
+    function getSanitizedTicketText($jsst_data){
+        $jsst_data = $this->getSanitizedEditorData($jsst_data);
+        return addslashes($this->untrustedHtml(stripslashes($jsst_data)));
+    }
+
+    /**
+     * Ticket content as shown on a ticket page: untrustedHtml(). Run after
      * wp_kses_post().
+     *
+     * Until 5.1.1 this only took away the image viewer's markers (`data-vbtype`,
+     * `data-href`): getSanitizedEditorData() strips `data-vbtype` on save, but
+     * replies are shown through html_entity_decode(), so an entity-encoded tag
+     * got past that and became a real attachment-viewer link on the page
+     * (reported by Wordfence against 5.0.4). Filtering on the way out also
+     * covers content stored before a change and content saved by other routes.
      */
     function stripViewerMarkup($jsst_html){
-        return self::removeViewerAttributes((string) $jsst_html);
+        return $this->untrustedHtml($jsst_html);
+    }
+
+    /**
+     * HTML written by someone other than the person reading it - a visitor's
+     * ticket, a customer's reply, an e-mail, an agent's note - made safe to put
+     * inside one of the plugin's own pages.
+     *
+     * wp_kses_post() is the right filter for a post an editor publishes, not for
+     * this. It keeps `id`, `class`, `name` and `data-*` on every tag, and with
+     * them a message can pass for part of the page around it: the page's own
+     * scripts find elements by those names. Reported by Patchstack against
+     * 5.1.0: the ticket screens started jQuery UI Tabs on `#tabs`, which neither
+     * screen has, so a visitor's `<div id="tabs">` holding a link to their own
+     * site was taken for the tabs, the link's page was loaded into the
+     * administrator's screen and its script ran. 5.0.6 and 5.0.7 had closed two
+     * single cases of the same thing (a `data-vbtype` link taken for an
+     * attachment, a button with the AI toggle's class and `data-id`). This
+     * closes the kind:
+     *
+     * - no `id`, `name`, `class` or `data-*`, so no selector, getElementById or
+     *   named property of the page can reach written content;
+     * - no `for`, `commandfor`, `popovertarget` or `usemap`, which point at
+     *   another element by its id;
+     * - no form controls, labels, dialogs, image maps or embedded objects;
+     * - only CSS that cannot move content or paint outside its own box:
+     *   colours, fonts, text alignment and decoration, borders and padding.
+     *   Margins, sizes, display, float, shadows, outlines and positioning are
+     *   dropped, so a message cannot cover the screen around it. Published
+     *   content (publishedHtml) keeps its layout and loses only positioning.
+     *
+     * Text, links, images, lists, tables, quotes and inline styling are kept.
+     * Works on every supported WordPress version (plain kses, no tag parser).
+     * (5.1.1)
+     */
+    function untrustedHtml($jsst_html, $jsst_keepanchors = false){
+        $jsst_html = (string) $jsst_html;
+        if ($jsst_html === '' || strpos($jsst_html, '<') === false) {
+            return $jsst_html;
+        }
+        $jsst_styles = $jsst_keepanchors ? 'untrustedStyles' : 'untrustedTextStyles';
+        add_filter('safe_style_css', array(__CLASS__, $jsst_styles), PHP_INT_MAX);
+        $jsst_html = wp_kses($jsst_html, self::untrustedAllowedHtml($jsst_keepanchors));
+        remove_filter('safe_style_css', array(__CLASS__, $jsst_styles), PHP_INT_MAX);
+        return $jsst_html;
+    }
+
+    /**
+     * Knowledge-base articles, FAQs, announcements and download descriptions:
+     * untrustedHtml() that keeps `id` and `class`. They are site content an
+     * agent may write and an administrator reads, like a post, and they use ids
+     * for links within an article and classes for the theme's styling. The
+     * pages that show them have no script that takes an element by its id or
+     * class and acts on it (5.1.1 checked them; makeMultiFormUrl() now accepts
+     * only an address on the site). Everything else untrustedHtml() removes,
+     * this removes too. (5.1.1)
+     */
+    function publishedHtml($jsst_html){
+        $jsst_html = $this->untrustedHtml($jsst_html, true);
+        if (stripos($jsst_html, ' id=') === false && stripos($jsst_html, ' class=') === false) {
+            return $jsst_html;
+        }
+        /* Ids and classes are kept only when they look like an author's own
+           anchor or style names, never the plugin's (js-..., jsst..., mjtc...):
+           an article cannot pass for one of the page's controls either. Needs
+           WordPress's tag parser (6.2); before that, none are kept. */
+        if (!class_exists('WP_HTML_Tag_Processor')) {
+            return $this->untrustedHtml($jsst_html);
+        }
+        $jsst_tags = new WP_HTML_Tag_Processor($jsst_html);
+        while ($jsst_tags->next_tag()) {
+            $jsst_id = $jsst_tags->get_attribute('id');
+            if (is_string($jsst_id) && !self::isAuthorsName($jsst_id)) {
+                $jsst_tags->remove_attribute('id');
+            }
+            $jsst_class = $jsst_tags->get_attribute('class');
+            if (is_string($jsst_class)) {
+                $jsst_keep = array();
+                foreach (preg_split('/\s+/', trim($jsst_class)) as $jsst_one) {
+                    if ($jsst_one !== '' && self::isAuthorsName($jsst_one)) {
+                        $jsst_keep[] = $jsst_one;
+                    }
+                }
+                if ($jsst_keep) {
+                    $jsst_tags->set_attribute('class', implode(' ', $jsst_keep));
+                } else {
+                    $jsst_tags->remove_attribute('class');
+                }
+            }
+        }
+        return $jsst_tags->get_updated_html();
+    }
+
+    /** An id or class an article's author would write, and none of the plugin's own names. (5.1.1) */
+    private static function isAuthorsName($jsst_name) {
+        return (bool) preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', (string) $jsst_name)
+            && !preg_match('/^(js-|js_|jsst|jsticket|mjtc|zywrap|zy_|venobox|vbox|ui-|tk_|multiform|wp-|jssupportticket|jstran)/i', (string) $jsst_name)
+            /* Unprefixed names the plugin's own scripts look up, and the
+               globals an element id could shadow. (5.1.1) */
+            && !preg_match('/^(ajaxurl|records|filesize|fileext|specialclass|timer|nonce|premade|helptopic|common)$/i', (string) $jsst_name);
+    }
+
+    private static $jsst_untrustedtags = array();
+
+    /** The tags and attributes untrustedHtml() keeps. (5.1.1) */
+    public static function untrustedAllowedHtml($jsst_keepanchors = false) {
+        $jsst_key = $jsst_keepanchors ? 'published' : 'untrusted';
+        if (isset(self::$jsst_untrustedtags[$jsst_key])) {
+            return self::$jsst_untrustedtags[$jsst_key];
+        }
+        $jsst_tags = wp_kses_allowed_html('post');
+        $jsst_droptags = array('form', 'input', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea',
+            'output', 'fieldset', 'legend', 'label', 'dialog', 'map', 'area', 'object', 'embed', 'iframe',
+            'frame', 'frameset', 'template', 'slot', 'script', 'noscript', 'style', 'link', 'meta', 'base', 'svg', 'math');
+        foreach ($jsst_droptags as $jsst_tag) {
+            unset($jsst_tags[$jsst_tag]);
+        }
+        $jsst_dropattrs = array('id', 'name', 'class', 'for', 'form', 'list', 'command', 'commandfor', 'popover',
+            'popovertarget', 'popovertargetaction', 'usemap', 'tabindex', 'accesskey', 'autofocus', 'contenteditable',
+            'draggable', 'slot', 'is', 'itemid', 'itemref', 'anchor', 'interestfor');
+        if ($jsst_keepanchors) {
+            $jsst_dropattrs = array_values(array_diff($jsst_dropattrs, array('id', 'class')));
+        }
+        foreach ($jsst_tags as $jsst_tag => $jsst_attrs) {
+            if (!is_array($jsst_attrs)) {
+                $jsst_tags[$jsst_tag] = array();
+                continue;
+            }
+            foreach (array_keys($jsst_attrs) as $jsst_attr) {
+                $jsst_name = strtolower((string) $jsst_attr);
+                if (in_array($jsst_name, $jsst_dropattrs, true) || strpos($jsst_name, 'data-') === 0 || strpos($jsst_name, 'on') === 0) {
+                    unset($jsst_tags[$jsst_tag][$jsst_attr]);
+                }
+            }
+        }
+        self::$jsst_untrustedtags[$jsst_key] = $jsst_tags;
+        return $jsst_tags;
+    }
+
+    /**
+     * `safe_style_css` while untrustedHtml() runs on someone else's text: only
+     * properties that cannot move content or paint outside its own box. A
+     * negative margin, a size, `display`, a shadow or an outline could otherwise
+     * draw a fake customer block or link over the page around the message.
+     * Kept only where the site allows them already. (5.1.1)
+     */
+    public static function untrustedTextStyles($jsst_props) {
+        $jsst_keep = array('color', 'background-color', 'font', 'font-family', 'font-size', 'font-style', 'font-variant',
+            'font-weight', 'text-align', 'text-decoration', 'text-decoration-color', 'text-decoration-line',
+            'text-decoration-style', 'text-decoration-thickness', 'text-transform', 'line-height',
+            'border', 'border-width', 'border-style', 'border-color', 'border-radius', 'border-collapse',
+            'border-top', 'border-right', 'border-bottom', 'border-left',
+            'border-top-color', 'border-top-style', 'border-top-width', 'border-right-color', 'border-right-style',
+            'border-right-width', 'border-bottom-color', 'border-bottom-style', 'border-bottom-width',
+            'border-left-color', 'border-left-style', 'border-left-width',
+            'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'list-style', 'list-style-type');
+        return array_values(array_intersect((array) $jsst_props, $jsst_keep));
+    }
+
+    /** `safe_style_css` while publishedHtml() runs: nothing that moves content out of its place. (5.1.1) */
+    public static function untrustedStyles($jsst_props) {
+        $jsst_moving = array('position', 'top', 'right', 'bottom', 'left', 'inset', 'inset-block', 'inset-inline',
+            'inset-block-start', 'inset-block-end', 'inset-inline-start', 'inset-inline-end', 'z-index', 'transform',
+            'translate');
+        return array_values(array_diff((array) $jsst_props, $jsst_moving));
     }
 
     /**

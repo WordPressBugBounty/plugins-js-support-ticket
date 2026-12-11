@@ -1392,7 +1392,7 @@ class JSSTfieldorderingModel {
             die( esc_html__( 'Security check Failed', 'js-support-ticket' ) );
         }
         
-        $jsst_orid = JSSTrequest::getVar("nextorid");
+        $jsst_orid = absint(JSSTrequest::getVar("nextorid"));
         $jsst_fieldfor = JSSTrequest::getVar("fieldfor");
         $jsst_formid = JSSTrequest::getVar("formid");
         $jsst_field = JSSTrequest::getVar("field");
@@ -1430,8 +1430,8 @@ class JSSTfieldorderingModel {
             die( esc_html__( 'Security check Failed', 'js-support-ticket' ) );
         }
         
-        $jsst_andid = JSSTrequest::getVar("nextandid");
-        $jsst_orid = JSSTrequest::getVar("nextorid");
+        $jsst_andid = absint(JSSTrequest::getVar("nextandid"));
+        $jsst_orid = absint(JSSTrequest::getVar("nextorid"));
         $jsst_fieldfor = JSSTrequest::getVar("fieldfor");
         $jsst_formid = JSSTrequest::getVar("formid");
         $jsst_field = JSSTrequest::getVar("field");

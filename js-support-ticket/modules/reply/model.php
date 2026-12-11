@@ -251,12 +251,12 @@ class JSSTreplyModel {
                and script blocks. Filtered like every other reply now, so a mail
                cannot carry event handlers, forms or iframes into the thread or
                into the notification mails built from it. (5.0.6) */
-            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($jsst_tempmessage);
+            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($jsst_tempmessage);
         }elseif(isset($jsst_data['ticketviaautopilot']) && $jsst_data['ticketviaautopilot'] == 1){
             /* Model output, shaped by whatever the customer wrote: filtered like
                any other reply, so it cannot carry markup into the thread or the
                notification e-mails built from the stored text. (5.0.7) */
-            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($jsst_tempmessage);
+            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($jsst_tempmessage);
         }else{
             /* The form's own value first, exactly as before. A reply written by
                code — an automation rule, the REST API, an inbound webhook —
@@ -267,7 +267,7 @@ class JSSTreplyModel {
             if ($jsst_posted === '' && $jsst_tempmessage !== '') {
                 $jsst_posted = $jsst_tempmessage;
             }
-            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($jsst_posted);
+            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($jsst_posted);
         }
         if(empty($jsst_data['message'])){
             JSSTmessage::setMessage(esc_html(__('Message field cannot be empty', 'js-support-ticket')), 'error');
@@ -560,7 +560,11 @@ class JSSTreplyModel {
                     WHERE reply.id =  %d";
         $jsst_query = jssupportticket::$_db->prepare($jsst_query, $jsst_replyid);
         $jsst_lastreply = jssupportticket::$_db->get_row($jsst_query);
-        $jsst_lastreply->message = jssupportticketphplib::JSST_htmlentities(($jsst_lastreply->message));
+        if (!$jsst_lastreply) {
+            return false;
+        }
+        // Through the viewer filter first, as when the reply is shown (5.1.1).
+        $jsst_lastreply->message = jssupportticketphplib::JSST_htmlentities(JSSTincluder::getJSModel('jssupportticket')->untrustedHtml((string) $jsst_lastreply->message));
 
         return wp_json_encode($jsst_lastreply);
     }
@@ -609,7 +613,7 @@ class JSSTreplyModel {
             JSSTmessage::setMessage(esc_html(__('You are not allowed to edit this reply', 'js-support-ticket')), 'error');
             return false;
         }
-        $jsst_desc = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($jsst_data['jsticket_replytext']); // use jsticket_message to avoid conflict
+        $jsst_desc = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($jsst_data['jsticket_replytext']); // use jsticket_message to avoid conflict
 
         $jsst_row = JSSTincluder::getJSTable('replies');
         if (!$jsst_row->update(array('id' => $jsst_data['reply-replyid'], 'message' => $jsst_desc))) {
@@ -838,7 +842,8 @@ class JSSTreplyModel {
             $jsst_formatted_replies[] = [
                 'id'        => $jsst_reply->id,
                 // Filtered on the way out too: replies stored before 5.0.6 may be raw mail.
-                'text'      => wp_kses_post($jsst_reply->message),
+                // The page inserts it as HTML: the rules for someone else's text (5.1.1).
+                'text'      => JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_reply->message)),
                 'name'      => $jsst_name,
                 'timestamp' => $jsst_reply->created,
                 'isMarked'  => (bool) $jsst_reply->aireplymode

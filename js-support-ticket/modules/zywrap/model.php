@@ -187,20 +187,27 @@ class JSSTzywrapModel {
             // Standardized WordPress way to delete a file
             wp_delete_file($temp_file);
 
+            /* The extraction folder is under uploads, so it is removed on every
+               way out, not only after a good sync: a bundle without valid JSON
+               would otherwise leave whatever else it held there. (5.1.1) */
             if (is_wp_error($unzip_result)) {
+                $wp_filesystem->rmdir($extract_path, true);
                 wp_send_json_error(array('message' => __('Unzip failed:', 'js-support-ticket') . ' ' . $unzip_result->get_error_message()));
             }
 
             // 6. Process the JSON data
             $json_file = trailingslashit($extract_path) . 'zywrap-data.json';
             if (!file_exists($json_file)) {
+                 $wp_filesystem->rmdir($extract_path, true);
                  wp_send_json_error(array('message' => __('zywrap-data.json not found in bundle.', 'js-support-ticket')));
             }
 
             $json_data = file_get_contents($json_file);
             $data = json_decode($json_data, true);
+            // Everything needed is in memory now.
+            $wp_filesystem->rmdir($extract_path, true);
 
-            if (json_last_error() !== JSON_ERROR_NONE) {
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
                 wp_send_json_error(array('message' => __('Failed to parse bundle JSON data.', 'js-support-ticket')));
             }
 
@@ -210,9 +217,6 @@ class JSSTzywrapModel {
                 update_option('jsst_zywrap_data_version', sanitize_text_field($data['version']));
             }
             
-            // Clean up the extraction folder
-            $wp_filesystem->rmdir($extract_path, true);
-
         } elseif ($mode === 'DELTA_UPDATE') {
             // --- SCENARIO B: DELTA UPDATE (Fast Upsert & Reconcile) ---
             $this->process_delta_sync($json);

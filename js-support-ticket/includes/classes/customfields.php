@@ -350,7 +350,7 @@ class JSSTcustomfields {
                     $jsst_html .= JSSTformfield::hidden($jsst_field->field.'_1', 0);
                     $jsst_html .= JSSTformfield::hidden($jsst_field->field.'_2',$jsst_value);
                     $jsst_jsFunction = "deleteCutomUploadedFile('".$jsst_field->field."_1')";
-                    $jsst_html .='<span class='.esc_attr($jsst_field->field).'_1>'.$jsst_value.'( ';
+                    $jsst_html .='<span class='.esc_attr($jsst_field->field).'_1>'.esc_html($jsst_value).'( ';
                     $jsst_html .= "<a href='#' onClick=\"deleteCutomUploadedFile('".esc_js($jsst_field->field)."_1')\"  class=".esc_attr($jsst_specialClass)." >". esc_html(__('Delete', 'js-support-ticket'))."</a>";
                     $jsst_html .= ' )</span>';
                 }

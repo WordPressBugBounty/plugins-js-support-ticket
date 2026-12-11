@@ -4,6 +4,32 @@ JS Help Desk - full changelog
 The readme lists what changed for site owners. This file keeps the complete,
 technical notes for every release.
 
+= 5.1.1 =
+**Security**
+* Someone else's HTML on the plugin's pages (reported by Patchstack against 5.1.0). Both ticket screens started jQuery UI Tabs on `#tabs`, which neither has; a visitor's ticket message printed through `wp_kses_post()` kept its `id`, so `<div id="tabs">` with a link to an outside page was taken for the tabs, that page was fetched and inserted, and its script ran for the administrator who opened the ticket. The start-up and the `jquery-ui-tabs` script are gone from both screens.
+* The kind behind it is closed too. `wp_kses_post()` keeps `id`, `class`, `name` and `data-*` on every tag, which is how written markup passes for part of the page (5.0.6 and 5.0.7 closed two single cases: a `data-vbtype` viewer link and a copy of the AI toggle button). New `JSSTjssupportticketModel::untrustedHtml()`: kses with the post tags minus form controls, labels, dialogs, image maps and embedded objects, and without `id`, `name`, `class`, `data-*`, `for`, `commandfor`, `popovertarget`, `popover`, `usemap` and `tabindex`; while it runs, only text styling is allowed in `style` (`untrustedTextStyles()`: colours, fonts, text alignment and decoration, line height, borders, padding, list style), so a message cannot paint over the page around it (negative margins, `display`, sizes, shadows and outlines are as able to do that as `position`). `stripViewerMarkup()`, used by every place a ticket message, reply or note is shown, now applies it, so content stored before 5.1.1 is covered. It also applies to ticket history, the GDPR erase-request message (shown through `JSST_ALLOWED_TAGS`, which keeps `onclick`), the AI agent setup preview and the two reply lists the ticket screen loads by AJAX.
+* Ticket messages, replies, notes, collaborator messages and GDPR requests are saved through the same rules (`getSanitizedTicketText()`). Text an administrator writes for the site (signatures, offline and visitor messages) keeps `getSanitizedEditorData()`.
+* `publishedHtml()`: the same rules but keeping `id` and `class`, for knowledge-base articles, FAQs, announcements and download descriptions, which use ids for links inside an article. Names the plugin's own scripts look for are dropped (ids and classes starting `js-`, `js_`, `jsst`, `jsticket`, `mjtc`, `zywrap`, `zy_`, `venobox`, `vbox`, `ui-`, `tk_`, `multiform`, `wp-`, `jssupportticket` or `jstran`, and `ajaxurl`, `records`, `filesize`, `fileext`, `specialclass`, `timer`, `nonce`, `premade`, `helptopic`, `common`). In `style`, CSS that moves content out of its place (`position`, `top`/`right`/`bottom`/`left`, `inset`, `z-index`, `transform`, `translate`) is not allowed.
+* `makeMultiFormUrl()` (front end and wp-admin) read the address to open from the `id` of the first `a.js-multiformpopup-link` on the page; written content of the same class with a `javascript:` id ran when a form was chosen. It now opens only an http(s) address on the site.
+* Zywrap (AI) panel on the ticket screen: an inline AI button's text went into the result box as HTML; nothing on the page draws that button any more, and its handler is removed. A button's `data-tab` was written into a selector that is then clicked; only a plain tab name is accepted.
+* A review of what the plugin's own JavaScript does with stored text followed (client side: values put in with `.html()`, written ids and classes the page acts on, entity-decoded attribute values). Fixed:
+  * Edit Reply: the reply loaded into the editor (`getReplyDataByID()`) goes through `untrustedHtml()`, so a reply stored before 5.1.1 does not bring its ids, classes or buttons into the screen; an unknown reply id returns nothing instead of a PHP warning.
+  * Both ticket screens: `displayMatchingTickets()`, `displayTicketReplies()`, the replies filter's change handler and the `.js-ticket-list-item` click handler are removed. Nothing drew their elements, and they put ticket text into the page as HTML. The front-end ticket screen no longer loads cluetip, which it never started.
+  * Zywrap Co-Pilot form: field names, labels, placeholders and default values from the synced catalogue, and error messages, are escaped before they go into the form; the Prompt Lab escapes option codes and names, the wrapper name and the field labels the same way. The Co-Pilot's ticket id is printed by the server for the ticket on screen instead of being read from the address. A catalogue bundle that fails to unzip or holds no valid JSON has its temporary folder removed; it is removed as soon as it is read, too.
+  * SMTP test e-mail: the mail server's reply (`ErrorInfo`) is escaped before the settings screen shows it.
+  * New-ticket AI suggestions: the excerpt on the instant-answer card is escaped, and passages from the AI corpus are sent as escaped paragraphs (`wpautop(esc_html())`).
+  * Canned responses: `{customer_name}`, `{ticket_subject}` and the other placeholders are filled in escaped, and `{ticket_url}` through `esc_url()`; the canned-response titles listed for a department are escaped.
+  * Field ordering: the OR and AND row numbers the visibility editor sends back are integers (`absint()`).
+  * Custom file fields: the attachment's file name is escaped.
+  * Admin new-ticket form: the "File upload limit exceeds" text is printed with `esc_js()`.
+
+**Fixed**
+* Customer dashboard (`modules/jssupportticket/tpls/controlpanel.php`): with "Show anonymous name on ticket reply" on, the "Latest tickets" box still named the agent who replied last. It now shows the help desk's title, the same rule the ticket page uses.
+* `JSSTticketservice::reply()` and `note()` (used by the REST API, automation rules and other integrations):
+  * `storeReplies()` takes the reply text from `$_POST['jsticket_message']` before the text it is given, and the attachment code reads `$_FILES['filename']` and `$_FILES['note_attachment']`;
+  * so a reply or note added while a form was being submitted, such as an automation rule on "ticket created" or "reply added", saved the form's message instead of its own, and tried to attach the form's files a second time;
+  * the service now hides those fields while it saves (`withoutFormFields()`) and puts them back afterwards.
+
 = 5.1.0 =
 Numbered 5.1.0 rather than 5.0.10: release codes are three digits (`509`), and "5.0.10" would read as 5010, higher than any later 5.x code, so the next update files would never run.
 

@@ -475,7 +475,7 @@ class JSSTticketController {
                 $jsst_result = esc_html(__('You may not write a reply on this ticket.', 'js-support-ticket'));
             } else {
                 $jsst_shared = JSSTcollab::shareDraft($jsst_ticketid, $jsst_me,
-                    JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData(JSSTrequest::getVar('collabbody', 'post', '')),
+                    JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText(JSSTrequest::getVar('collabbody', 'post', '')),
                     'reply', absint( JSSTrequest::getVar('collabapprover', 'post', 0) ));
                 if (is_numeric($jsst_shared)) {
                     $jsst_approver = absint( JSSTrequest::getVar('collabapprover', 'post', 0) );

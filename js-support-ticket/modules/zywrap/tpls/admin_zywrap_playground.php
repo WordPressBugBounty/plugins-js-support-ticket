@@ -102,10 +102,17 @@ $jsst_jssupportticket_js = "
             });
         }
 
+        /* Everything below comes from the Zywrap catalogue (synced from
+           api.zywrap.com), so it is escaped before it is put into markup. */
+        function pgEsc(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/[&<>\"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; });
+        }
+
         function populateSelect(el, data, placeholder = 'Select') {
             var html = '<option value=\"\">' + placeholder + '</option>';
             if(data && data.length) {
-                data.forEach(item => { html += '<option value=\"' + item.code + '\">' + item.name + '</option>'; });
+                data.forEach(item => { html += '<option value=\"' + pgEsc(item.code) + '\">' + pgEsc(item.name) + '</option>'; });
             }
             el.html(html).prop('disabled', false);
         }
@@ -163,9 +170,9 @@ $jsst_jssupportticket_js = "
             let autoSelectCode = null;
             if(wrappers && wrappers.length) {
                 wrappers.forEach((w, index) => {
-                    const parts = w.name.split('—');
+                    const parts = String(w.name || '').split('—');
                     const displayName = (w.base == 1 || w.base === '1') ? '✨ " . esc_js(__("Base Template", "js-support-ticket")) . " - ' + parts[0].trim() : '↳ " . esc_js(__("Variation", "js-support-ticket")) . ": ' + (parts.length > 1 ? parts[1].trim() : w.name);
-                    html += '<option value=\"' + w.code + '\">' + displayName + '</option>';
+                    html += '<option value=\"' + pgEsc(w.code) + '\">' + pgEsc(displayName) + '</option>';
                     if (w.base == 1 || w.base === '1') autoSelectCode = w.code;
                     else if (index === 0 && !autoSelectCode) autoSelectCode = w.code;
                 });
@@ -186,13 +193,13 @@ $jsst_jssupportticket_js = "
                 if (!data || Object.keys(data).length === 0) return '';
                 let sectionHtml = '<div class=\"js-ticket-zywrap-pg-schema-section\"><h3 class=\"js-ticket-zywrap-pg-schema-title\">' + title + '</h3><div class=\"js-ticket-zywrap-pg-grid-2\">';
                 for (const [key, def] of Object.entries(data)) {
-                    const isPlaceholder = def.p !== undefined ? def.p : false;
-                    const defaultVal = def.d !== undefined ? def.d : '';
+                    const isPlaceholder = def && def.p !== undefined ? def.p : false;
+                    const defaultVal = pgEsc(def && def.d !== undefined ? def.d : '');
                     const placeholderAttr = isPlaceholder ? 'placeholder=\"'+defaultVal+'\"' : '';
                     const valueAttr = (!isPlaceholder && defaultVal) ? 'value=\"'+defaultVal+'\"' : '';
-                    const label = key.replace(/([A-Z])/g, ' \$1').replace(/^./, str => str.toUpperCase());
+                    const label = pgEsc(String(key).replace(/([A-Z])/g, ' \$1').replace(/^./, str => str.toUpperCase()));
                     sectionHtml += '<div><label class=\"js-ticket-zywrap-pg-label\">' + label + '</label>' +
-                        '<input type=\"text\" class=\"js-ticket-zywrap-pg-input pg-schema-input\" data-key=\"' + key + '\" ' + placeholderAttr + ' ' + valueAttr + '></div>';
+                        '<input type=\"text\" class=\"js-ticket-zywrap-pg-input pg-schema-input\" data-key=\"' + pgEsc(key) + '\" ' + placeholderAttr + ' ' + valueAttr + '></div>';
                 }
                 return sectionHtml + '</div></div>';
             };

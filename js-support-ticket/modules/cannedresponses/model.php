@@ -194,6 +194,12 @@ class JSSTcannedresponsesModel {
             return $jsst_text;
         }
         $jsst_values = $this->placeholderValues($jsst_ticketid);
+        /* The body is HTML and goes into the editor, while the values are
+           text - a customer's name and subject among them - so each value is
+           escaped for HTML (the link as a URL). (5.1.1) */
+        foreach ($jsst_values as $jsst_key => $jsst_value) {
+            $jsst_values[$jsst_key] = ($jsst_key === '{ticket_url}') ? esc_url((string) $jsst_value) : esc_html((string) $jsst_value);
+        }
         return str_replace(array_keys($jsst_values), array_values($jsst_values), $jsst_text);
     }
 

@@ -137,7 +137,7 @@ JSSTmessage::getMessage();
                                     <dl class="jsst-facts">
                                         <?php if (!empty($jsst_preview['answered'])) { ?>
                                             <dt><?php echo esc_html(__('What it would write', 'js-support-ticket')); ?></dt>
-                                            <dd><?php echo wp_kses_post($jsst_preview['reply']); ?></dd>
+                                            <dd><?php /* AI output, steered by what it read: someone else's text. (5.1.1) */ echo JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_preview['reply'])); ?></dd>
                                         <?php } else { ?>
                                             <dt><?php echo esc_html(__('It would not answer', 'js-support-ticket')); ?></dt>
                                             <dd><?php echo esc_html(isset($jsst_preview['reason']) ? $jsst_preview['reason'] : ''); ?></dd>

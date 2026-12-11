@@ -1736,7 +1736,7 @@ class JSSTticketModel {
         $jsst_data['duedate'] = !empty($jsst_data['duedate']) ? date_i18n('Y-m-d',strtotime($jsst_data['duedate']))  : '';
         $jsst_data['lastreply'] = isset($jsst_data['lastreply']) ? $jsst_data['lastreply'] : '';
         if (isset($jsst_data['jsticket_message'])) {
-            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($jsst_data['jsticket_message']); // use jsticket_message to avoid conflict
+            $jsst_data['message'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($jsst_data['jsticket_message']); // use jsticket_message to avoid conflict
             $jsst_jsticket_message = JSSTincluder::getJSModel('jssupportticket')->jsstremovetags($jsst_data['message']);
             $jsst_jsticket_message = JSSTincluder::getJSmodel('jssupportticket')->stripslashesFull($jsst_jsticket_message);
         }
@@ -4642,7 +4642,8 @@ class JSSTticketModel {
             $jsst_out[] = array(
                 'id'        => (int) $jsst_reply->id,
                 // Filtered here as well: replies stored before 5.0.6 may be raw mail.
-                'text'      => wp_kses_post($jsst_reply->message),
+                // The page inserts it as HTML: the rules for someone else's text (5.1.1).
+                'text'      => JSSTincluder::getJSModel('jssupportticket')->stripViewerMarkup(wp_kses_post($jsst_reply->message)),
                 'plain'     => $jsst_text,
                 'created'   => $jsst_reply->created,
                 'ticket_id' => $jsst_tid,
@@ -4724,7 +4725,10 @@ class JSSTticketModel {
             }
             $jsst_out[] = array(
                 'id'        => isset($jsst_snippet['source_id']) ? $jsst_snippet['source_id'] : 0,
-                'text'      => $jsst_passage,
+                /* The passage is plain text (tags stripped, entities decoded),
+                   and "Use this" puts `text` into the editor as HTML, so it is
+                   escaped into paragraphs here. (5.1.1) */
+                'text'      => wpautop(esc_html($jsst_passage)),
                 'plain'     => $jsst_passage,
                 'created'   => '',
                 'ticket_id' => 0,

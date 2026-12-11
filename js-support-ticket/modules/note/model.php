@@ -178,7 +178,7 @@ class JSSTnoteModel {
 
         $jsst_data['ticketid'] = $jsst_ticketid;
         $jsst_data['title'] = $jsst_data['internalnotetitle'];
-        $jsst_data['note'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedEditorData($jsst_note);
+        $jsst_data['note'] = JSSTincluder::getJSModel('jssupportticket')->getSanitizedTicketText($jsst_note);
         $jsst_data['filename'] = $jsst_filename;
         $jsst_data['filesize'] = $jsst_filesize;
         $jsst_data['status'] = 1;
